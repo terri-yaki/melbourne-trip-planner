@@ -658,9 +658,9 @@ function ensureLeafletMap(containerId, existingMap) {
     attributionControl: true
   }).setView([-37.8136, 144.9631], 12);
 
-  window.L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+  window.L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: 19,
-    attribution: '&copy; OpenStreetMap &copy; CARTO'
+    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
   }).addTo(map);
 
   return map;
@@ -866,8 +866,9 @@ function renderWeekMap() {
     }
   });
 
+  weekMapInstance.invalidateSize();
   if (boundsPts.length > 0) {
-    weekMapInstance.fitBounds(boundsPts, { padding: [32, 32], maxZoom: 13 });
+    weekMapInstance.fitBounds(boundsPts, { padding: [36, 36], maxZoom: 12 });
   }
 }
 
@@ -1296,10 +1297,9 @@ function renderViewMode() {
 
   requestAnimationFrame(() => {
     if (isDay) {
-      dayMapInstance?.invalidateSize();
+      renderDayMap();
     } else {
       renderWeekMap();
-      weekMapInstance?.invalidateSize();
     }
   });
 }
