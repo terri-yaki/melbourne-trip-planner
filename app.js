@@ -15,8 +15,8 @@ const WEATHER_LOC_INDEX = { 1: 0, 2: 0, 3: 1, 4: 2, 5: 3, 6: 0, 7: 0 };
 
 let weatherByDayNum = {};
 
-let activeMainTab = 'schedule'; // 'schedule' | 'dining' (plus 'map' | 'checklist' on mobile <1040px)
-let activeSideTab = 'map';      // 'map' | 'checklist' | 'info' (desktop >=1040px)
+const VALID_MAIN_TABS = ['schedule', 'dining', 'map', 'checklist'];
+const VALID_SIDE_TABS = ['map', 'checklist', 'info'];
 
 function isDesktopCockpit() {
   return window.matchMedia('(min-width: 1040px)').matches;
@@ -48,16 +48,16 @@ function renderCockpitTabs() {
   setText('tab-count-side-checklist', `${cDone}/${cTotal}`);
   setText('tab-count-mobile-checklist', `${cDone}/${cTotal}`);
 
-  // If resized from mobile -> desktop while on a mobile-only tab, normalize activeMainTab
-  if (desktop && (activeMainTab === 'map' || activeMainTab === 'checklist')) {
-    activeMainTab = 'schedule';
-  }
+  // If on desktop while state holds a mobile-only main tab, display 'schedule' without clobbering saved mobile state
+  const effectiveMainTab = (desktop && (state.activeMainTab === 'map' || state.activeMainTab === 'checklist'))
+    ? 'schedule'
+    : state.activeMainTab;
 
   document.querySelectorAll('[data-main-tab]').forEach((btn) => {
-    btn.setAttribute('aria-selected', String(btn.dataset.mainTab === activeMainTab));
+    btn.setAttribute('aria-selected', String(btn.dataset.mainTab === effectiveMainTab));
   });
   document.querySelectorAll('[data-side-tab]').forEach((btn) => {
-    btn.setAttribute('aria-selected', String(btn.dataset.sideTab === activeSideTab));
+    btn.setAttribute('aria-selected', String(btn.dataset.sideTab === state.activeSideTab));
   });
 
   const panelSchedule = document.getElementById('panel-schedule');
@@ -69,17 +69,17 @@ function renderCockpitTabs() {
   const prevMapHidden = sideMap?.hidden;
 
   if (desktop) {
-    if (panelSchedule) panelSchedule.hidden = activeMainTab !== 'schedule';
-    if (panelDining) panelDining.hidden = activeMainTab !== 'dining';
-    if (sideMap) sideMap.hidden = activeSideTab !== 'map';
-    if (sideChecklist) sideChecklist.hidden = activeSideTab !== 'checklist';
-    if (sideInfo) sideInfo.hidden = activeSideTab !== 'info';
+    if (panelSchedule) panelSchedule.hidden = effectiveMainTab !== 'schedule';
+    if (panelDining) panelDining.hidden = effectiveMainTab !== 'dining';
+    if (sideMap) sideMap.hidden = state.activeSideTab !== 'map';
+    if (sideChecklist) sideChecklist.hidden = state.activeSideTab !== 'checklist';
+    if (sideInfo) sideInfo.hidden = state.activeSideTab !== 'info';
   } else {
-    if (panelSchedule) panelSchedule.hidden = activeMainTab !== 'schedule';
-    if (panelDining) panelDining.hidden = activeMainTab !== 'dining';
-    if (sideMap) sideMap.hidden = activeMainTab !== 'map';
-    if (sideChecklist) sideChecklist.hidden = activeMainTab !== 'checklist';
-    if (sideInfo) sideInfo.hidden = activeMainTab !== 'checklist';
+    if (panelSchedule) panelSchedule.hidden = effectiveMainTab !== 'schedule';
+    if (panelDining) panelDining.hidden = effectiveMainTab !== 'dining';
+    if (sideMap) sideMap.hidden = effectiveMainTab !== 'map';
+    if (sideChecklist) sideChecklist.hidden = effectiveMainTab !== 'checklist';
+    if (sideInfo) sideInfo.hidden = effectiveMainTab !== 'checklist';
   }
 
   const nowMapVisible = sideMap && !sideMap.hidden && state.viewMode !== 'week';
@@ -850,7 +850,6 @@ let dayRouteRequestId = 0;
 let weekRouteRequestId = 0;
 let stopMarkersById = new Map();
 let diningMarkersByKey = new Map();
-let showFoodPins = false;
 let mapCollapsed = (() => {
   try { return localStorage.getItem('melbourne_map_collapsed') === '1'; } catch (_) { return false; }
 })();
@@ -1093,10 +1092,10 @@ function renderDayMap() {
     if (routeLabelEl) routeLabelEl.textContent = uiLabel('routeBtn', 'Route');
   }
   if (foodToggleBtn) {
-    foodToggleBtn.setAttribute('aria-pressed', String(showFoodPins));
-    foodToggleBtn.title = showFoodPins ? uiLabel('hideFoodPins', 'Hide Food Pins') : uiLabel('showFoodPins', 'Show Food Pins');
+    foodToggleBtn.setAttribute('aria-pressed', String(state.showFoodPins));
+    foodToggleBtn.title = state.showFoodPins ? uiLabel('hideFoodPins', 'Hide Food Pins') : uiLabel('showFoodPins', 'Show Food Pins');
     if (foodLabelEl) {
-      foodLabelEl.textContent = showFoodPins ? uiLabel('hideFoodBtn', 'Hide Food') : uiLabel('foodBtn', 'Food');
+      foodLabelEl.textContent = state.showFoodPins ? uiLabel('hideFoodBtn', 'Hide Food') : uiLabel('foodBtn', 'Food');
     }
   }
   if (bodyEl && toggleMapBtn) {
@@ -1189,7 +1188,7 @@ function renderDayMap() {
   });
 
   // Optional Nearby Lunch & Dinner markers
-  if (showFoodPins) {
+  if (state.showFoodPins) {
     const dining = getDiningForDay(day, dayIdx);
     ['lunch', 'dinner'].forEach((mealKey) => {
       (dining[mealKey] || []).forEach((spot, spotIdx) => {
@@ -1360,14 +1359,15 @@ function renderWeekMap() {
 
 function focusStopOnMap(stopId) {
   if (isDesktopCockpit()) {
-    activeSideTab = 'map';
+    state.activeSideTab = 'map';
   } else {
-    activeMainTab = 'map';
+    state.activeMainTab = 'map';
   }
   if (mapCollapsed) {
     mapCollapsed = false;
     try { localStorage.setItem('melbourne_map_collapsed', '0'); } catch (_) {}
   }
+  saveState({ isNavigationOnly: true });
   renderCockpitTabs();
   renderDayMap();
   requestAnimationFrame(() => {
@@ -1383,17 +1383,18 @@ function focusStopOnMap(stopId) {
 
 function focusDiningOnMap(dayIdx, mealKey, spotIdx) {
   if (isDesktopCockpit()) {
-    activeSideTab = 'map';
+    state.activeSideTab = 'map';
   } else {
-    activeMainTab = 'map';
+    state.activeMainTab = 'map';
   }
   if (mapCollapsed) {
     mapCollapsed = false;
     try { localStorage.setItem('melbourne_map_collapsed', '0'); } catch (_) {}
   }
-  if (!showFoodPins) {
-    showFoodPins = true;
+  if (!state.showFoodPins) {
+    state.showFoodPins = true;
   }
+  saveState({ isNavigationOnly: true });
   renderCockpitTabs();
   renderDayMap();
   requestAnimationFrame(() => {
@@ -1439,14 +1440,88 @@ async function geocodeAndAttachStop(dayIdx, itemId, query) {
   } catch (_) {}
 }
 
+function normalizeState(raw, fallbackVersion = EMBEDDED_DEFAULT.version || 1) {
+  const days = Array.isArray(raw?.days) ? raw.days : structuredClone(EMBEDDED_DEFAULT.days);
+  const checklist = Array.isArray(raw?.checklist) ? raw.checklist : structuredClone(EMBEDDED_DEFAULT.checklist);
+  const maxDayIdx = Math.max(0, days.length - 1);
+  const selectedDay = Number.isInteger(raw?.selectedDay)
+    ? Math.max(0, Math.min(maxDayIdx, raw.selectedDay))
+    : 0;
+  return {
+    baseVersion: Number.isFinite(raw?.baseVersion) ? raw.baseVersion : fallbackVersion,
+    selectedDay,
+    viewMode: raw?.viewMode === 'week' ? 'week' : 'day',
+    activeMainTab: VALID_MAIN_TABS.includes(raw?.activeMainTab) ? raw.activeMainTab : 'schedule',
+    activeSideTab: VALID_SIDE_TABS.includes(raw?.activeSideTab) ? raw.activeSideTab : 'map',
+    showFoodPins: Boolean(raw?.showFoodPins),
+    days,
+    checklist
+  };
+}
+
 function createStateFromCanonical(data) {
   return {
     baseVersion: data.version || 1,
     selectedDay: 0,
     viewMode: 'day',
+    activeMainTab: 'schedule',
+    activeSideTab: 'map',
+    showFoodPins: false,
     days: structuredClone(data.days),
     checklist: structuredClone(data.checklist)
   };
+}
+
+function getShareableSnapshot(s) {
+  const normalized = normalizeState(s);
+  return {
+    days: normalized.days,
+    checklist: normalized.checklist,
+    selectedDay: normalized.selectedDay,
+    viewMode: normalized.viewMode,
+    activeMainTab: normalized.activeMainTab,
+    activeSideTab: normalized.activeSideTab,
+    showFoodPins: normalized.showFoodPins
+  };
+}
+
+function stableStringify(val) {
+  if (val === undefined) return undefined;
+  if (val === null || typeof val !== 'object') return JSON.stringify(val);
+  if (Array.isArray(val)) {
+    return '[' + val.map((item) => (item === undefined ? 'null' : stableStringify(item))).join(',') + ']';
+  }
+  const keys = Object.keys(val).sort();
+  const parts = [];
+  for (const k of keys) {
+    if (val[k] === undefined) continue;
+    parts.push(JSON.stringify(k) + ':' + stableStringify(val[k]));
+  }
+  return '{' + parts.join(',') + '}';
+}
+
+function snapshotsEqual(a, b) {
+  return stableStringify(getShareableSnapshot(a)) === stableStringify(getShareableSnapshot(b));
+}
+
+function isDefaultState(s) {
+  if (snapshotsEqual(s, createStateFromCanonical(EMBEDDED_DEFAULT))) return true;
+  if (typeof canonicalData !== 'undefined' && canonicalData && snapshotsEqual(s, createStateFromCanonical(canonicalData))) {
+    return true;
+  }
+  return false;
+}
+
+function isDirtyFromDefault(s) {
+  return !isDefaultState(s);
+}
+
+function hasSavedLocalState() {
+  try {
+    return Boolean(localStorage.getItem(STORAGE_KEY) || localStorage.getItem(LEGACY_STORAGE_KEY));
+  } catch (_) {
+    return false;
+  }
 }
 
 function loadLocalState() {
@@ -1455,20 +1530,18 @@ function loadLocalState() {
     if (rawV2) {
       const parsed = JSON.parse(rawV2);
       if (parsed && Array.isArray(parsed.days) && Array.isArray(parsed.checklist)) {
-        return parsed;
+        return normalizeState(parsed);
       }
     }
     const rawV1 = localStorage.getItem(LEGACY_STORAGE_KEY);
     if (rawV1) {
       const parsedV1 = JSON.parse(rawV1);
       if (parsedV1 && Array.isArray(parsedV1.days)) {
-        return {
+        return normalizeState({
+          ...parsedV1,
           baseVersion: 1,
-          selectedDay: parsedV1.selectedDay || 0,
-          viewMode: parsedV1.viewMode || 'day',
-          days: parsedV1.days,
           checklist: parsedV1.checklist || structuredClone(EMBEDDED_DEFAULT.checklist)
-        };
+        }, 1);
       }
     }
   } catch (err) {
@@ -1477,15 +1550,73 @@ function loadLocalState() {
   return createStateFromCanonical(EMBEDDED_DEFAULT);
 }
 
-function saveState() {
+function updateSaveStatusText() {
+  const status = document.getElementById('save-status');
+  if (!status) return;
+  status.textContent = pendingSharedPayload
+    ? uiLabel('previewingShared', 'Previewing shared link')
+    : uiLabel('savedLocally', 'Auto-saved to browser & URL');
+}
+
+let hashSyncInFlight = false;
+let hashSyncPending = false;
+let hashSyncSeq = 0;
+
+function syncUrlHash() {
+  hashSyncSeq += 1;
+  if (hashSyncInFlight) {
+    hashSyncPending = true;
+    return;
+  }
+  runUrlHashSync();
+}
+
+async function runUrlHashSync() {
+  hashSyncInFlight = true;
+  try {
+    do {
+      hashSyncPending = false;
+      const mySeq = hashSyncSeq;
+      if (pendingSharedPayload) {
+        break;
+      }
+      if (!isDirtyFromDefault(state)) {
+        if (window.location.hash.startsWith('#trip=')) {
+          history.replaceState(null, '', window.location.pathname + window.location.search);
+        }
+        continue;
+      }
+      const hash = await encodeShareHash(state);
+      if (mySeq === hashSyncSeq && !pendingSharedPayload && window.location.hash !== hash) {
+        history.replaceState(null, '', hash);
+      }
+    } while (hashSyncPending);
+  } catch (err) {
+    console.warn('Failed to sync URL hash:', err);
+  } finally {
+    hashSyncInFlight = false;
+    if (hashSyncPending) {
+      runUrlHashSync();
+    }
+  }
+}
+
+function saveState(options = {}) {
+  const { isNavigationOnly = false } = options;
+  if (pendingSharedPayload) {
+    if (isNavigationOnly) {
+      // Allow browsing tabs/days/food pins while previewing without clobbering localStorage
+      return;
+    }
+    pendingSharedPayload = null;
+    const banner = document.getElementById('sync-banner');
+    if (banner) banner.hidden = true;
+  }
+
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    const status = document.getElementById('save-status');
-    if (status) {
-      status.textContent = pendingSharedPayload
-        ? uiLabel('previewingShared', 'Previewing shared link')
-        : uiLabel('savedLocally', 'Saved locally');
-    }
+    updateSaveStatusText();
+    syncUrlHash();
   } catch (err) {
     console.warn('Failed to save itinerary:', err);
   }
@@ -1724,11 +1855,7 @@ function fromBase64Url(str) {
 }
 
 async function encodeShareHash(payload) {
-  const json = JSON.stringify({
-    days: payload.days,
-    checklist: payload.checklist,
-    selectedDay: payload.selectedDay || 0
-  });
+  const json = JSON.stringify(getShareableSnapshot(payload));
   const bytes = new TextEncoder().encode(json);
   if (typeof CompressionStream === 'function') {
     const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream('gzip'));
@@ -1755,13 +1882,7 @@ async function decodeShareHash(hash) {
   if (!parsed || !Array.isArray(parsed.days) || !Array.isArray(parsed.checklist)) {
     return null;
   }
-  return {
-    baseVersion: state.baseVersion || 1,
-    selectedDay: Number.isInteger(parsed.selectedDay) ? parsed.selectedDay : 0,
-    viewMode: 'day',
-    days: parsed.days,
-    checklist: parsed.checklist
-  };
+  return normalizeState(parsed, state?.baseVersion || EMBEDDED_DEFAULT.version || 1);
 }
 
 function showSyncBanner(mode, msg) {
@@ -1847,12 +1968,7 @@ function renderChromeText() {
   const chkBtn = document.getElementById('btn-add-checklist') || document.querySelector('#add-checklist-form button[type="submit"]');
   if (chkBtn) chkBtn.textContent = uiLabel('addChecklistBtn', 'Add');
 
-  const status = document.getElementById('save-status');
-  if (status) {
-    status.textContent = pendingSharedPayload
-      ? uiLabel('previewingShared', 'Previewing shared link')
-      : uiLabel('savedLocally', 'Saved locally');
-  }
+  updateSaveStatusText();
 
   // Activity Dialog static fields & category options
   setText('lbl-form-day', uiLabel('lblDay', 'Day'));
@@ -2404,20 +2520,20 @@ function renderWeekBoard() {
 /* ==================== STATE MUTATIONS ==================== */
 function setViewMode(mode) {
   if (state.viewMode === mode) return;
+  state.viewMode = mode;
+  saveState({ isNavigationOnly: true });
   const focusTarget = mode === 'week' ? 'week-view-heading' : 'active-day-heading';
   withViewTransition(() => {
-    state.viewMode = mode;
-    saveState();
     renderViewMode();
   }, focusTarget);
 }
 
 function selectDay(index, switchToDayView = false) {
   if (index < 0 || index >= state.days.length) return;
+  state.selectedDay = index;
+  if (switchToDayView) state.viewMode = 'day';
+  saveState({ isNavigationOnly: true });
   withViewTransition(() => {
-    state.selectedDay = index;
-    if (switchToDayView) state.viewMode = 'day';
-    saveState();
     renderAll();
   }, 'active-day-heading');
 }
@@ -2693,13 +2809,10 @@ async function importJsonFile(file) {
     if (!parsed || !Array.isArray(parsed.days) || !Array.isArray(parsed.checklist)) {
       throw new Error('Invalid itinerary JSON structure');
     }
-    state = {
-      baseVersion: parsed.baseVersion || state.baseVersion || 1,
-      selectedDay: Number.isInteger(parsed.selectedDay) ? parsed.selectedDay : 0,
-      viewMode: parsed.viewMode === 'week' ? 'week' : 'day',
-      days: parsed.days,
-      checklist: parsed.checklist
-    };
+    state = normalizeState(parsed, state.baseVersion || 1);
+    pendingSharedPayload = null;
+    const banner = document.getElementById('sync-banner');
+    if (banner) banner.hidden = true;
     saveState();
     await closeTopLayer(document.getElementById('share-dialog'));
     renderAll();
@@ -2763,15 +2876,34 @@ async function init() {
   // Check for #trip= shared URL hash
   if (window.location.hash.startsWith('#trip=')) {
     try {
+      const localState = state;
       const decoded = await decodeShareHash(window.location.hash);
       if (decoded) {
-        pendingSharedPayload = decoded;
-        state = decoded;
-        showSyncBanner('shared', uiLabel('syncSharedMsg', 'Previewing a shared Melbourne itinerary link.'));
+        if (snapshotsEqual(decoded, localState)) {
+          // Reloading own synced URL (or default hash): load cleanly with no banner
+          pendingSharedPayload = null;
+          state = localState;
+          if (!isDirtyFromDefault(state)) {
+            history.replaceState(null, '', window.location.pathname + window.location.search);
+          }
+        } else if (!hasSavedLocalState() || isDefaultState(localState)) {
+          // Fresh browser or untouched default local state: auto-accept shared trip seamlessly
+          pendingSharedPayload = null;
+          state = decoded;
+          saveState();
+        } else {
+          // Differs from existing non-default local edits: preview with Save / Keep Local options
+          pendingSharedPayload = decoded;
+          state = decoded;
+          showSyncBanner('shared', uiLabel('syncSharedMsg', 'Previewing a shared Melbourne itinerary link.'));
+        }
       }
     } catch (err) {
       console.warn('Invalid shared trip hash:', err);
     }
+  } else if (isDirtyFromDefault(state)) {
+    // Opened bare URL in a browser that already has saved edits: reflect saved state in #trip=
+    syncUrlHash();
   }
 
   renderAll();
@@ -2795,13 +2927,15 @@ async function init() {
   // Header, Cockpit Tabs & View Controls
   document.querySelectorAll('[data-main-tab]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      activeMainTab = btn.dataset.mainTab;
+      state.activeMainTab = btn.dataset.mainTab;
+      saveState({ isNavigationOnly: true });
       renderCockpitTabs();
     });
   });
   document.querySelectorAll('[data-side-tab]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      activeSideTab = btn.dataset.sideTab;
+      state.activeSideTab = btn.dataset.sideTab;
+      saveState({ isNavigationOnly: true });
       renderCockpitTabs();
     });
   });
@@ -2815,7 +2949,8 @@ async function init() {
   document.getElementById('btn-theme-toggle').addEventListener('click', cycleTheme);
   document.getElementById('btn-add-stop').addEventListener('click', () => openActivityDialog(state.selectedDay));
   document.getElementById('btn-toggle-food-pins')?.addEventListener('click', () => {
-    showFoodPins = !showFoodPins;
+    state.showFoodPins = !state.showFoodPins;
+    saveState({ isNavigationOnly: true });
     renderDayMap();
   });
   document.getElementById('btn-toggle-map')?.addEventListener('click', () => {
@@ -2858,6 +2993,8 @@ async function init() {
   document.getElementById('btn-confirm-reset').addEventListener('click', async () => {
     state = createStateFromCanonical(canonicalData);
     pendingSharedPayload = null;
+    const banner = document.getElementById('sync-banner');
+    if (banner) banner.hidden = true;
     if (window.location.hash.startsWith('#trip=')) {
       history.replaceState(null, '', window.location.pathname + window.location.search);
     }
@@ -2872,7 +3009,6 @@ async function init() {
     if (pendingSharedPayload) {
       state = pendingSharedPayload;
       pendingSharedPayload = null;
-      history.replaceState(null, '', window.location.pathname + window.location.search);
       saveState();
       document.getElementById('sync-banner').hidden = true;
       renderAll();
@@ -2890,13 +3026,32 @@ async function init() {
   document.getElementById('btn-sync-dismiss').addEventListener('click', () => {
     if (pendingSharedPayload) {
       pendingSharedPayload = null;
-      history.replaceState(null, '', window.location.pathname + window.location.search);
       state = loadLocalState();
+      updateSaveStatusText();
+      syncUrlHash();
       renderAll();
       showToast(toastLabel('restoredLocal', 'Restored your local itinerary'));
     }
     pendingRemotePayload = null;
     document.getElementById('sync-banner').hidden = true;
+  });
+
+  // Cross-tab localStorage & theme synchronization
+  window.addEventListener('storage', (e) => {
+    if (e.key === THEME_STORAGE_KEY) {
+      const nextTheme = e.newValue === 'dark' ? 'dark' : 'light';
+      document.documentElement.dataset.theme = nextTheme;
+      updateThemeButton();
+      return;
+    }
+    if (e.key === STORAGE_KEY || e.key === null) {
+      if (!pendingSharedPayload) {
+        state = loadLocalState();
+        updateSaveStatusText();
+        renderAll();
+        syncUrlHash();
+      }
+    }
   });
 
   // Toast pause on hover/focus

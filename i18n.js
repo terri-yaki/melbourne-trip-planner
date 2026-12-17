@@ -15,7 +15,7 @@ window.MELBOURNE_ZH = {
     checklistHeading: '出發前清單',
     logisticsHeading: '住宿及租車',
     resetDefault: '重設預設行程',
-    savedLocally: '已儲存於本機',
+    savedLocally: '已自動儲存（本機及網址）',
     previewingShared: '預覽分享行程連結',
     weekTitle: '7日行程總覽',
     weekSub: '揀選任何一日卡片即可查看詳細路線同餐廳推介。',
