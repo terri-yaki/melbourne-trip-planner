@@ -46,18 +46,22 @@ const CATEGORIES = {
  * Fallback canonical dataset (mirrors data/itinerary.json so file:// also works)
  */
 const EMBEDDED_DEFAULT = {
-  version: 2,
+  version: 3,
   meta: {
     accommodation: {
       name: 'The Marker Apartments',
       address: '94 Stanley Street, West Melbourne VIC 3003',
       copyText: 'The Marker Apartments Melbourne, 94 Stanley Street, West Melbourne VIC 3003',
-      hours: 'Check-in: 2:00 PM • Check-out: 10:00 AM'
+      hours: 'Check-in: 2:00 PM • Check-out: 10:00 AM',
+      lat: -37.8091,
+      lng: 144.9502
     },
     carRental: {
       name: 'MEL Airport Car Rental',
       location: 'Ground Floor, T123 Car Park (Avis, Budget, Europcar, Hertz, Redspot, SIXT).',
-      requirements: 'Bring: UK driving licence (no IDP), passport & credit card.'
+      requirements: 'Bring: UK driving licence (no IDP), passport & credit card.',
+      lat: -37.6690,
+      lng: 144.8410
     }
   },
   day6Options: [
@@ -510,6 +514,424 @@ let pendingSharedPayload = null;
 let pendingRemotePayload = null;
 let toastTimer = null;
 
+/* ==================== COORDINATES & LEAFLET MAPS ==================== */
+const COORD_LOOKUP = {
+  'Melbourne Airport T123 Car Park': { lat: -37.6690, lng: 144.8410 },
+  'Melbourne Airport MEL': { lat: -37.6690, lng: 144.8410 },
+  'The Marker Apartments Melbourne 94 Stanley Street': { lat: -37.8091, lng: 144.9502 },
+  'The Marker Apartments Melbourne': { lat: -37.8091, lng: 144.9502 },
+  'Queen Victoria Market Melbourne': { lat: -37.8076, lng: 144.9568 },
+  'Block Arcade Melbourne': { lat: -37.8156, lng: 144.9646 },
+  'St Kilda Esplanade Market': { lat: -37.8669, lng: 144.9746 },
+  'Albert Park Lake Melbourne': { lat: -37.8467, lng: 144.9702 },
+  'St Kilda Pier Melbourne': { lat: -37.8648, lng: 144.9658 },
+  'Parliament House Melbourne': { lat: -37.8110, lng: 144.9738 },
+  'Werribee Open Range Zoo': { lat: -37.9219, lng: 144.6645 },
+  'Puffing Billy Railway Belgrave Station': { lat: -37.9096, lng: 145.3547 },
+  'Puffing Billy Railway Belgrave': { lat: -37.9096, lng: 145.3547 },
+  'Alfred Nicholas Memorial Gardens': { lat: -37.8825, lng: 145.3542 },
+  'Phillip Island VIC': { lat: -38.5180, lng: 145.3600 },
+  'Cowes Phillip Island': { lat: -38.4496, lng: 145.2398 },
+  'Koala Conservation Reserve Phillip Island': { lat: -38.4806, lng: 145.2636 },
+  'Churchill Island Heritage Farm': { lat: -38.5008, lng: 145.3372 },
+  'Thompson Avenue Cowes': { lat: -38.4493, lng: 145.2402 },
+  'The Nobbies Phillip Island': { lat: -38.5204, lng: 145.1157 },
+  'Phillip Island Penguin Parade': { lat: -38.5105, lng: 145.1489 },
+  'Melbourne CBD': { lat: -37.8136, lng: 144.9655 },
+  'Yarra Valley Wineries VIC': { lat: -37.6696, lng: 145.4426 },
+  'SEA LIFE Melbourne Aquarium': { lat: -37.8206, lng: 144.9584 },
+  'Luna Park Melbourne St Kilda': { lat: -37.8677, lng: 144.9769 },
+  'Bourke Street Mall Melbourne': { lat: -37.8136, lng: 144.9655 },
+  'American Doughnut Kitchen Queen Victoria Market': { lat: -37.8078, lng: 144.9574 },
+  'The Borek Shop Queen Victoria Market': { lat: -37.8071, lng: 144.9562 },
+  'Bratwurst Shop Queen Victoria Market': { lat: -37.8073, lng: 144.9565 },
+  'Tipo 00 Melbourne': { lat: -37.8135, lng: 144.9619 },
+  'Chin Chin Melbourne': { lat: -37.8156, lng: 144.9704 },
+  "Pellegrini's Espresso Bar Melbourne": { lat: -37.8119, lng: 144.9706 },
+  'Radio Mexico St Kilda': { lat: -37.8683, lng: 144.9806 },
+  'Stokehouse St Kilda': { lat: -37.8677, lng: 144.9736 },
+  'Monarch Cakes St Kilda': { lat: -37.8682, lng: 144.9793 },
+  'Cicciolina St Kilda': { lat: -37.8685, lng: 144.9798 },
+  'Hotel Esplanade St Kilda': { lat: -37.8642, lng: 144.9740 },
+  'Yarra Botanica Southbank': { lat: -37.8204, lng: 144.9628 },
+  'Shadowfax Wines Werribee': { lat: -37.9293, lng: 144.6695 },
+  'Wolf on Watton Werribee': { lat: -37.9016, lng: 144.6612 },
+  'Amiconi Restaurant North Melbourne': { lat: -37.8058, lng: 144.9482 },
+  'Don Tojo North Melbourne': { lat: -37.8065, lng: 144.9532 },
+  'Town Hall Hotel North Melbourne': { lat: -37.8047, lng: 144.9495 },
+  "Babaji's Kerala Kitchen Belgrave": { lat: -37.9091, lng: 145.3556 },
+  "Miss Marple's Tearoom Sassafras": { lat: -37.8669, lng: 145.3522 },
+  'Olinda Tea House': { lat: -37.8548, lng: 145.3742 },
+  'Pig & Whistle Tavern Olinda': { lat: -37.8576, lng: 145.3679 },
+  'House of Fras Sassafras': { lat: -37.8673, lng: 145.3531 },
+  'MoVida Hosier Lane Melbourne': { lat: -37.8166, lng: 144.9691 },
+  "San Remo Fisherman's Co-Op": { lat: -38.5194, lng: 145.3688 },
+  'The Waterboy Cafe Cowes': { lat: -38.4508, lng: 145.2385 },
+  'Saltwater Phillip Island Newhaven': { lat: -38.5166, lng: 145.3596 },
+  'Beach HQ Cowes': { lat: -38.4487, lng: 145.2409 },
+  'Rusty Water Brewery Phillip Island': { lat: -38.4731, lng: 145.2435 },
+  "Pino's Trattoria Cowes": { lat: -38.4493, lng: 145.2402 },
+  'TarraWarra Estate Yarra Valley': { lat: -37.6696, lng: 145.4426 },
+  'Hardware Societe Katherine Place Melbourne': { lat: -37.8172, lng: 144.9558 },
+  'Lune Croissanterie Melbourne CBD': { lat: -37.8124, lng: 144.9672 },
+  'Rockpool Bar & Grill Melbourne': { lat: -37.8226, lng: 144.9586 },
+  'Spice Temple Melbourne': { lat: -37.8223, lng: 144.9594 },
+  'Cumulus Inc Melbourne': { lat: -37.8149, lng: 144.9731 },
+  'Crown Melbourne Southbank': { lat: -37.8232, lng: 144.9581 },
+  'Brunetti Classico Flinders Lane': { lat: -37.8175, lng: 144.9609 },
+  'Melbourne Airport Terminal 2': { lat: -37.6695, lng: 144.8420 },
+  'Two Johns Taphouse Melbourne Airport': { lat: -37.6698, lng: 144.8426 },
+  'Axil Coffee Roasters Melbourne Airport': { lat: -37.6692, lng: 144.8414 }
+};
+
+let dayMapInstance = null;
+let dayMapLayer = null;
+let weekMapInstance = null;
+let weekMapLayer = null;
+let stopMarkersById = new Map();
+let diningMarkersByKey = new Map();
+let showFoodPins = false;
+let mapCollapsed = (() => {
+  try { return localStorage.getItem('melbourne_map_collapsed') === '1'; } catch (_) { return false; }
+})();
+
+function resolveStopCoords(item, dayIdx) {
+  if (item && Number.isFinite(item.lat) && Number.isFinite(item.lng)) {
+    return { lat: item.lat, lng: item.lng };
+  }
+  const canonicalStop = canonicalData.days?.[dayIdx]?.items?.find((s) => s.id === item?.id);
+  if (canonicalStop && Number.isFinite(canonicalStop.lat) && Number.isFinite(canonicalStop.lng)) {
+    return { lat: canonicalStop.lat, lng: canonicalStop.lng };
+  }
+  if (item?.map && COORD_LOOKUP[item.map]) {
+    return COORD_LOOKUP[item.map];
+  }
+  return null;
+}
+
+function resolveDiningCoords(spot, dayIdx, mealKey, spotIdx) {
+  if (spot && Number.isFinite(spot.lat) && Number.isFinite(spot.lng)) {
+    return { lat: spot.lat, lng: spot.lng };
+  }
+  const canonicalSpot = canonicalData.days?.[dayIdx]?.dining?.[mealKey]?.[spotIdx];
+  if (canonicalSpot && Number.isFinite(canonicalSpot.lat) && Number.isFinite(canonicalSpot.lng)) {
+    return { lat: canonicalSpot.lat, lng: canonicalSpot.lng };
+  }
+  if (spot?.map && COORD_LOOKUP[spot.map]) {
+    return COORD_LOOKUP[spot.map];
+  }
+  return null;
+}
+
+function buildGoogleRouteUrl(day, dayIdx) {
+  const pts = day.items
+    .map((item) => {
+      const c = resolveStopCoords(item, dayIdx);
+      if (c) return `${c.lat},${c.lng}`;
+      return item.map || '';
+    })
+    .filter(Boolean);
+
+  if (pts.length === 0) {
+    return 'https://www.google.com/maps/search/?api=1&query=Melbourne+VIC';
+  }
+  if (pts.length === 1) {
+    return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(pts[0])}`;
+  }
+  const origin = encodeURIComponent(pts[0]);
+  const destination = encodeURIComponent(pts[pts.length - 1]);
+  const waypoints = pts.slice(1, -1).map((p) => encodeURIComponent(p)).join('|');
+  return `https://www.google.com/maps/dir/?api=1&origin=${origin}&destination=${destination}${waypoints ? `&waypoints=${waypoints}` : ''}&travelmode=driving`;
+}
+
+function ensureLeafletMap(containerId, existingMap) {
+  const container = document.getElementById(containerId);
+  if (!container) return null;
+  if (typeof window.L === 'undefined') {
+    container.innerHTML = '<div class="map-fallback"><p>Interactive map tiles are offline right now. Use <strong>Drive Route &nearr;</strong> above or <strong>Open in Maps</strong> on any stop.</p></div>';
+    return null;
+  }
+  if (existingMap) return existingMap;
+
+  const map = window.L.map(container, {
+    scrollWheelZoom: false,
+    attributionControl: true
+  }).setView([-37.8136, 144.9631], 12);
+
+  window.L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+    maxZoom: 19,
+    attribution: '&copy; OpenStreetMap &copy; CARTO'
+  }).addTo(map);
+
+  return map;
+}
+
+function createPinIcon(label, modifierClass) {
+  return window.L.divIcon({
+    className: '',
+    html: `<div class="map-pin ${modifierClass || ''}">${escapeHtml(label)}</div>`,
+    iconSize: [28, 28],
+    iconAnchor: [14, 14],
+    popupAnchor: [0, -14]
+  });
+}
+
+function renderDayMap() {
+  const dayIdx = state.selectedDay;
+  const day = state.days[dayIdx];
+  if (!day) return;
+
+  const titleEl = document.getElementById('day-map-title');
+  const countEl = document.getElementById('day-map-count');
+  const routeBtn = document.getElementById('btn-google-route');
+  const bodyEl = document.getElementById('day-map-body');
+  const toggleMapBtn = document.getElementById('btn-toggle-map');
+  const foodToggleBtn = document.getElementById('btn-toggle-food-pins');
+
+  if (titleEl) titleEl.textContent = `Day ${day.dayNum} Route Map`;
+  if (routeBtn) routeBtn.href = buildGoogleRouteUrl(day, dayIdx);
+  if (foodToggleBtn) {
+    foodToggleBtn.setAttribute('aria-pressed', String(showFoodPins));
+    foodToggleBtn.textContent = showFoodPins ? 'Hide Food Pins' : 'Show Food Pins';
+  }
+  if (bodyEl && toggleMapBtn) {
+    bodyEl.hidden = mapCollapsed;
+    toggleMapBtn.setAttribute('aria-expanded', String(!mapCollapsed));
+    toggleMapBtn.textContent = mapCollapsed ? 'Show Map' : 'Hide Map';
+  }
+
+  const mappedStops = day.items
+    .map((item, idx) => ({ item, idx, coords: resolveStopCoords(item, dayIdx) }))
+    .filter((entry) => entry.coords !== null);
+
+  if (countEl) {
+    countEl.textContent = `${mappedStops.length} mapped ${mappedStops.length === 1 ? 'stop' : 'stops'}`;
+  }
+
+  if (mapCollapsed || state.viewMode === 'week') return;
+
+  dayMapInstance = ensureLeafletMap('day-map', dayMapInstance);
+  if (!dayMapInstance) return;
+
+  if (!dayMapLayer) {
+    dayMapLayer = window.L.layerGroup().addTo(dayMapInstance);
+  }
+  dayMapLayer.clearLayers();
+  stopMarkersById.clear();
+  diningMarkersByKey.clear();
+
+  const boundsPts = [];
+
+  // Base Camp: The Marker Apartments
+  const home = getActiveMeta().accommodation;
+  const homeLat = home.lat ?? -37.8091;
+  const homeLng = home.lng ?? 144.9502;
+  const homeMarker = window.L.marker([homeLat, homeLng], {
+    icon: createPinIcon('H', 'map-pin--home'),
+    zIndexOffset: -50
+  }).addTo(dayMapLayer);
+  homeMarker.bindPopup(`
+    <div class="map-popup__kicker">BASE CAMP</div>
+    <div class="map-popup__title">${escapeHtml(home.name)}</div>
+    <div class="map-popup__note">${escapeHtml(home.address)}</div>
+    <div class="map-popup__actions">
+      <a class="map-link" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(home.copyText)}" target="_blank" rel="noopener noreferrer">Open in Maps &nearr;</a>
+    </div>
+  `);
+  boundsPts.push([homeLat, homeLng]);
+
+  // Polyline connecting day stops
+  if (mappedStops.length > 1) {
+    window.L.polyline(
+      mappedStops.map((s) => [s.coords.lat, s.coords.lng]),
+      { color: '#b54826', weight: 3, opacity: 0.75, dashArray: '6 8' }
+    ).addTo(dayMapLayer);
+  }
+
+  // Stop markers
+  mappedStops.forEach(({ item, idx, coords }) => {
+    const marker = window.L.marker([coords.lat, coords.lng], {
+      icon: createPinIcon(String(idx + 1), item.done ? 'map-pin--done' : ''),
+      zIndexOffset: 100
+    }).addTo(dayMapLayer);
+
+    const mapUrl = item.map
+      ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(item.map)}`
+      : `https://www.google.com/maps/search/?api=1&query=${coords.lat},${coords.lng}`;
+
+    marker.bindPopup(`
+      <div class="map-popup__kicker">STOP ${idx + 1} &bull; ${escapeHtml(item.time)}</div>
+      <div class="map-popup__title">${escapeHtml(item.title)}</div>
+      ${item.desc ? `<div class="map-popup__note">${escapeHtml(item.desc)}</div>` : ''}
+      <div class="map-popup__actions">
+        <a class="map-link" href="${escapeHtml(mapUrl)}" target="_blank" rel="noopener noreferrer">Open in Maps &nearr;</a>
+      </div>
+    `);
+    stopMarkersById.set(item.id, marker);
+    boundsPts.push([coords.lat, coords.lng]);
+  });
+
+  // Optional Nearby Lunch & Dinner markers
+  if (showFoodPins) {
+    const dining = getDiningForDay(day, dayIdx);
+    ['lunch', 'dinner'].forEach((mealKey) => {
+      (dining[mealKey] || []).forEach((spot, spotIdx) => {
+        const coords = resolveDiningCoords(spot, dayIdx, mealKey, spotIdx);
+        if (!coords) return;
+        const badge = mealKey === 'lunch' ? 'L' : 'D';
+        const marker = window.L.marker([coords.lat, coords.lng], {
+          icon: createPinIcon(badge, 'map-pin--food'),
+          zIndexOffset: 60
+        }).addTo(dayMapLayer);
+
+        const mapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(spot.map || spot.name)}`;
+        const popupEl = document.createElement('div');
+        popupEl.innerHTML = `
+          <div class="map-popup__kicker">${mealKey.toUpperCase()} &bull; ${escapeHtml(spot.area)}</div>
+          <div class="map-popup__title">${escapeHtml(spot.name)}</div>
+          <div class="map-popup__note"><strong>Must try:</strong> ${escapeHtml(spot.mustTry)}</div>
+          <div class="map-popup__actions">
+            <a class="map-link" href="${escapeHtml(mapUrl)}" target="_blank" rel="noopener noreferrer">Maps &nearr;</a>
+            <button type="button" class="text-btn js-popup-add-food">+ Add to Day ${day.dayNum}</button>
+          </div>
+        `;
+        popupEl.querySelector('.js-popup-add-food')?.addEventListener('click', () => {
+          addDiningToDay(dayIdx, mealKey, spotIdx);
+          dayMapInstance?.closePopup();
+        });
+        marker.bindPopup(popupEl);
+        diningMarkersByKey.set(`${mealKey}:${spotIdx}`, marker);
+        boundsPts.push([coords.lat, coords.lng]);
+      });
+    });
+  }
+
+  dayMapInstance.invalidateSize();
+  if (boundsPts.length === 1) {
+    dayMapInstance.setView(boundsPts[0], 13);
+  } else if (boundsPts.length > 1) {
+    dayMapInstance.fitBounds(boundsPts, { padding: [36, 36], maxZoom: 14 });
+  }
+}
+
+function renderWeekMap() {
+  weekMapInstance = ensureLeafletMap('week-map', weekMapInstance);
+  if (!weekMapInstance) return;
+  if (!weekMapLayer) {
+    weekMapLayer = window.L.layerGroup().addTo(weekMapInstance);
+  }
+  weekMapLayer.clearLayers();
+
+  const dayColors = ['#b54826', '#2d6a4f', '#3b5998', '#8b5e34', '#9e2a2b', '#6d597a', '#355070'];
+  const boundsPts = [];
+
+  state.days.forEach((day, dayIdx) => {
+    const color = dayColors[dayIdx % dayColors.length];
+    const pts = [];
+    day.items.forEach((item) => {
+      const c = resolveStopCoords(item, dayIdx);
+      if (!c) return;
+      pts.push([c.lat, c.lng]);
+      boundsPts.push([c.lat, c.lng]);
+    });
+
+    if (pts.length > 1) {
+      window.L.polyline(pts, { color, weight: 2.5, opacity: 0.7 }).addTo(weekMapLayer);
+    }
+
+    if (pts.length > 0) {
+      // Pick representative non-home point if available so all days don't stack on West Melbourne
+      const rep = pts.find((p) => Math.abs(p[0] - (-37.8091)) > 0.004 || Math.abs(p[1] - 144.9502) > 0.004) || pts[0];
+      const marker = window.L.marker(rep, {
+        icon: window.L.divIcon({
+          className: '',
+          html: `<div class="map-pin" style="background:${color};">D${day.dayNum}</div>`,
+          iconSize: [28, 28],
+          iconAnchor: [14, 14]
+        })
+      }).addTo(weekMapLayer);
+
+      const popupEl = document.createElement('div');
+      popupEl.innerHTML = `
+        <div class="map-popup__kicker">DAY ${day.dayNum} &bull; ${escapeHtml(day.dateShort)}</div>
+        <div class="map-popup__title">${escapeHtml(day.title)}</div>
+        <div class="map-popup__actions">
+          <button type="button" class="text-btn js-jump-day">Open Day ${day.dayNum} &rarr;</button>
+        </div>
+      `;
+      popupEl.querySelector('.js-jump-day')?.addEventListener('click', () => {
+        selectDay(dayIdx, true);
+      });
+      marker.bindPopup(popupEl);
+    }
+  });
+
+  if (boundsPts.length > 0) {
+    weekMapInstance.fitBounds(boundsPts, { padding: [32, 32], maxZoom: 13 });
+  }
+}
+
+function focusStopOnMap(stopId) {
+  if (mapCollapsed) {
+    mapCollapsed = false;
+    try { localStorage.setItem('melbourne_map_collapsed', '0'); } catch (_) {}
+    renderDayMap();
+  }
+  const marker = stopMarkersById.get(stopId);
+  if (!marker || !dayMapInstance) return;
+  document.getElementById('day-map-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  dayMapInstance.flyTo(marker.getLatLng(), Math.max(dayMapInstance.getZoom(), 14), { duration: 0.5 });
+  setTimeout(() => marker.openPopup(), 250);
+}
+
+function focusDiningOnMap(dayIdx, mealKey, spotIdx) {
+  if (mapCollapsed) {
+    mapCollapsed = false;
+    try { localStorage.setItem('melbourne_map_collapsed', '0'); } catch (_) {}
+  }
+  if (!showFoodPins) {
+    showFoodPins = true;
+  }
+  renderDayMap();
+  const marker = diningMarkersByKey.get(`${mealKey}:${spotIdx}`);
+  if (!marker || !dayMapInstance) return;
+  document.getElementById('day-map-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  dayMapInstance.flyTo(marker.getLatLng(), Math.max(dayMapInstance.getZoom(), 14), { duration: 0.5 });
+  setTimeout(() => marker.openPopup(), 250);
+}
+
+async function geocodeAndAttachStop(dayIdx, itemId, query) {
+  if (!query) return;
+  if (COORD_LOOKUP[query]) {
+    const item = state.days[dayIdx]?.items.find((i) => i.id === itemId);
+    if (item) {
+      item.lat = COORD_LOOKUP[query].lat;
+      item.lng = COORD_LOOKUP[query].lng;
+      saveState();
+      renderAll();
+    }
+    return;
+  }
+  try {
+    const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&countrycodes=au&viewbox=144.2,-38.6,145.9,-37.4&q=${encodeURIComponent(query)}`;
+    const res = await fetch(url, { headers: { Accept: 'application/json' } });
+    if (!res.ok) return;
+    const rows = await res.json();
+    const hit = rows?.[0];
+    if (!hit) return;
+    const lat = Number(hit.lat);
+    const lng = Number(hit.lon);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng)) return;
+    const item = state.days[dayIdx]?.items.find((i) => i.id === itemId);
+    if (item) {
+      item.lat = lat;
+      item.lng = lng;
+      saveState();
+      renderAll();
+    }
+  } catch (_) {}
+}
+
 function createStateFromCanonical(data) {
   return {
     baseVersion: data.version || 1,
@@ -871,6 +1293,15 @@ function renderViewMode() {
 
   document.getElementById('btn-view-day').setAttribute('aria-pressed', String(isDay));
   document.getElementById('btn-view-week').setAttribute('aria-pressed', String(!isDay));
+
+  requestAnimationFrame(() => {
+    if (isDay) {
+      dayMapInstance?.invalidateSize();
+    } else {
+      renderWeekMap();
+      weekMapInstance?.invalidateSize();
+    }
+  });
 }
 
 function renderLogistics() {
@@ -1024,12 +1455,13 @@ function renderActiveDay() {
 
   container.innerHTML = day.items.map((item, idx) => {
     const cat = CATEGORIES[item.category] || CATEGORIES.sightseeing;
+    const coords = resolveStopCoords(item, state.selectedDay);
     const mapUrl = item.map
       ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(item.map)}`
       : '';
     const checkId = `stop-chk-${item.id}`;
     return `
-      <article class="stop-card ${item.done ? 'stop-card--done' : ''}">
+      <article class="stop-card ${item.done ? 'stop-card--done' : ''}" id="stop-card-${escapeHtml(item.id)}">
         <div class="stop-card__row">
           <label class="stop-check-label" for="${escapeHtml(checkId)}" title="Mark stop complete">
             <input id="${escapeHtml(checkId)}" type="checkbox" class="check-input" ${item.done ? 'checked' : ''} data-toggle-stop="${escapeHtml(item.id)}" aria-label="Mark ${escapeHtml(item.title)} complete" />
@@ -1061,7 +1493,10 @@ function renderActiveDay() {
             ` : ''}
 
             <div class="stop-card__foot">
-              <div>
+              <div class="stop-links">
+                ${coords ? `
+                  <button type="button" class="text-btn" data-locate-stop="${escapeHtml(item.id)}">Show on Map</button>
+                ` : ''}
                 ${mapUrl ? `
                   <a class="map-link" href="${escapeHtml(mapUrl)}" target="_blank" rel="noopener noreferrer">
                     <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -1112,8 +1547,12 @@ function renderActiveDay() {
   container.querySelectorAll('[data-delete-stop]').forEach((el) => {
     el.addEventListener('click', () => deleteItem(state.selectedDay, el.dataset.deleteStop));
   });
+  container.querySelectorAll('[data-locate-stop]').forEach((el) => {
+    el.addEventListener('click', () => focusStopOnMap(el.dataset.locateStop));
+  });
 
   renderDining(day, state.selectedDay);
+  renderDayMap();
 }
 
 function getDiningForDay(day, dayIdx) {
@@ -1146,7 +1585,10 @@ function renderDining(day, dayIdx) {
             </div>
             <p class="dining-card__note">${escapeHtml(spot.note)}</p>
             <div class="dining-card__actions">
-              ${mapUrl ? `<a class="map-link" href="${escapeHtml(mapUrl)}" target="_blank" rel="noopener noreferrer">Maps &nearr;</a>` : '<span></span>'}
+              <div class="stop-links">
+                ${resolveDiningCoords(spot, dayIdx, mealKey, idx) ? `<button type="button" class="text-btn" data-pin-dining="${mealKey}:${idx}">Pin</button>` : ''}
+                ${mapUrl ? `<a class="map-link" href="${escapeHtml(mapUrl)}" target="_blank" rel="noopener noreferrer">Maps &nearr;</a>` : ''}
+              </div>
               <button type="button" class="text-btn" data-add-dining="${mealKey}:${idx}">+ Add to Day ${day.dayNum}</button>
             </div>
           </article>
@@ -1172,6 +1614,12 @@ function renderDining(day, dayIdx) {
       addDiningToDay(dayIdx, mealKey, Number(idxStr));
     });
   });
+  section.querySelectorAll('[data-pin-dining]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const [mealKey, idxStr] = btn.dataset.pinDining.split(':');
+      focusDiningOnMap(dayIdx, mealKey, Number(idxStr));
+    });
+  });
 }
 
 function addDiningToDay(dayIdx, mealKey, spotIdx) {
@@ -1179,6 +1627,7 @@ function addDiningToDay(dayIdx, mealKey, spotIdx) {
   const dining = getDiningForDay(day, dayIdx);
   const spot = dining[mealKey]?.[spotIdx];
   if (!day || !spot) return;
+  const coords = resolveDiningCoords(spot, dayIdx, mealKey, spotIdx);
 
   day.items.push({
     id: `food-${Date.now()}`,
@@ -1188,6 +1637,8 @@ function addDiningToDay(dayIdx, mealKey, spotIdx) {
     desc: `${spot.area} — ${spot.note}`,
     tip: `Must-try: ${spot.mustTry}`,
     map: spot.map || spot.name,
+    lat: coords?.lat,
+    lng: coords?.lng,
     done: false
   });
   saveState();
@@ -1318,6 +1769,7 @@ function addDay6Option(optionIdx) {
   if (!opt) return;
   const day6 = state.days[5];
   day6.items = day6.items.filter((i) => i.id !== 'd6-1');
+  const coords = COORD_LOOKUP[opt.map];
   day6.items.push({
     id: 'd6-' + Date.now(),
     time: opt.time,
@@ -1326,6 +1778,8 @@ function addDay6Option(optionIdx) {
     desc: opt.desc,
     tip: opt.tip,
     map: opt.map,
+    lat: opt.lat ?? coords?.lat,
+    lng: opt.lng ?? coords?.lng,
     done: false
   });
   saveState();
@@ -1404,6 +1858,8 @@ async function saveActivity(e) {
   const daySelect = document.getElementById('form-day-index');
   const targetDayIdx = parseInt(daySelect.value, 10);
 
+  const mapQuery = document.getElementById('form-map').value.trim();
+  const knownCoords = mapQuery ? COORD_LOOKUP[mapQuery] : null;
   const newObj = {
     id: itemId || 'item-' + Date.now(),
     time: document.getElementById('form-time').value.trim(),
@@ -1411,7 +1867,9 @@ async function saveActivity(e) {
     category: document.getElementById('form-category').value,
     desc: document.getElementById('form-desc').value.trim(),
     tip: document.getElementById('form-tip').value.trim(),
-    map: document.getElementById('form-map').value.trim(),
+    map: mapQuery,
+    lat: knownCoords?.lat,
+    lng: knownCoords?.lng,
     done: false
   };
 
@@ -1419,7 +1877,13 @@ async function saveActivity(e) {
   if (itemId) {
     const origDayIdx = parseInt(daySelect.dataset.originalDay, 10);
     const origItem = state.days[origDayIdx]?.items.find((i) => i.id === itemId);
-    if (origItem) newObj.done = origItem.done;
+    if (origItem) {
+      newObj.done = origItem.done;
+      if (!newObj.lat && origItem.map === mapQuery) {
+        newObj.lat = origItem.lat;
+        newObj.lng = origItem.lng;
+      }
+    }
 
     if (origDayIdx === targetDayIdx) {
       const idx = state.days[origDayIdx].items.findIndex((i) => i.id === itemId);
@@ -1439,6 +1903,10 @@ async function saveActivity(e) {
   await closeTopLayer(dialog);
   renderAll();
   showToast(msg);
+
+  if (!newObj.lat && (mapQuery || newObj.title)) {
+    geocodeAndAttachStop(targetDayIdx, newObj.id, mapQuery || `${newObj.title} Melbourne`);
+  }
 }
 
 /* ==================== CLIPBOARD, SHARE, EXPORT, IMPORT ==================== */
@@ -1603,6 +2071,15 @@ async function init() {
   document.getElementById('btn-back-day').addEventListener('click', () => setViewMode('day'));
   document.getElementById('btn-theme-toggle').addEventListener('click', cycleTheme);
   document.getElementById('btn-add-stop').addEventListener('click', () => openActivityDialog(state.selectedDay));
+  document.getElementById('btn-toggle-food-pins')?.addEventListener('click', () => {
+    showFoodPins = !showFoodPins;
+    renderDayMap();
+  });
+  document.getElementById('btn-toggle-map')?.addEventListener('click', () => {
+    mapCollapsed = !mapCollapsed;
+    try { localStorage.setItem('melbourne_map_collapsed', mapCollapsed ? '1' : '0'); } catch (_) {}
+    renderDayMap();
+  });
   document.getElementById('btn-share-open').addEventListener('click', () => {
     document.getElementById('share-dialog').showModal();
   });

@@ -23,6 +23,7 @@
     })();
   </script>
 
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
@@ -113,6 +114,36 @@
       <section class="folio-main" aria-label="Daily schedule">
         <article id="day-hero-card" class="day-hero"></article>
 
+        <!-- Interactive Day Route Map -->
+        <section id="day-map-card" class="map-card" aria-labelledby="day-map-title">
+          <div class="map-card__head">
+            <div class="map-card__title-group">
+              <h3 id="day-map-title" class="map-card__title">Route Map</h3>
+              <span id="day-map-count" class="mono-stat"></span>
+            </div>
+            <div class="map-card__controls">
+              <button type="button" id="btn-toggle-food-pins" class="btn btn--secondary btn--sm" aria-pressed="false">
+                Show Food Pins
+              </button>
+              <a id="btn-google-route" class="btn btn--secondary btn--sm" href="#" target="_blank" rel="noopener noreferrer">
+                Drive Route &nearr;
+              </a>
+              <button type="button" id="btn-toggle-map" class="btn btn--secondary btn--sm" aria-expanded="true">
+                Hide Map
+              </button>
+            </div>
+          </div>
+          <div id="day-map-body" class="map-card__body">
+            <div id="day-map" class="leaflet-host" role="region" aria-label="Interactive day route map"></div>
+            <div id="day-map-legend" class="map-legend">
+              <span class="legend-item"><span class="legend-dot legend-dot--home"></span> The Marker (Base)</span>
+              <span class="legend-item"><span class="legend-dot legend-dot--stop"></span> Planned Stops</span>
+              <span class="legend-item"><span class="legend-dot legend-dot--done"></span> Completed</span>
+              <span class="legend-item"><span class="legend-dot legend-dot--food"></span> Lunch / Dinner</span>
+            </div>
+          </div>
+        </section>
+
         <!-- Day 6 Christmas Eve Quick-Picks -->
         <section id="day6-quick-picks" class="quick-picks" hidden aria-labelledby="day6-picks-heading">
           <div class="quick-picks__head">
@@ -181,6 +212,17 @@
         </div>
         <button type="button" id="btn-back-day" class="btn btn--secondary">Back to Day Folio</button>
       </div>
+      <section id="week-map-card" class="map-card week-map-card" aria-labelledby="week-map-title">
+        <div class="map-card__head">
+          <div class="map-card__title-group">
+            <h3 id="week-map-title" class="map-card__title">Melbourne 7-Day Area Map</h3>
+            <span class="mono-stat">Click any marker to jump to that day</span>
+          </div>
+        </div>
+        <div class="map-card__body">
+          <div id="week-map" class="leaflet-host leaflet-host--week" role="region" aria-label="7-day Melbourne overview map"></div>
+        </div>
+      </section>
       <div id="week-board-grid" class="week-grid"></div>
     </section>
   </main>
@@ -357,6 +399,7 @@
   <p class="sr-only">Notifications</p>
   <div id="sr-announcer" aria-live="polite" class="sr-only"></div>
 
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="" defer></script>
   <script src="./app.js" defer></script>
 </body>
 </html>

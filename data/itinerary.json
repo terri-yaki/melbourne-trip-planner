@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "meta": {
     "title": "Melbourne Field Journal",
     "dateRange": "Dec 19–25, 2026",
@@ -8,12 +8,16 @@
       "name": "The Marker Apartments",
       "address": "94 Stanley Street, West Melbourne VIC 3003",
       "copyText": "The Marker Apartments Melbourne, 94 Stanley Street, West Melbourne VIC 3003",
-      "hours": "Check-in: 2:00 PM • Check-out: 10:00 AM"
+      "hours": "Check-in: 2:00 PM • Check-out: 10:00 AM",
+      "lat": -37.8091,
+      "lng": 144.9502
     },
     "carRental": {
       "name": "MEL Airport Car Rental",
       "location": "Ground Floor, T123 Car Park (Avis, Budget, Europcar, Hertz, Redspot, SIXT).",
-      "requirements": "Bring: UK driving licence (no IDP), passport & credit card."
+      "requirements": "Bring: UK driving licence (no IDP), passport & credit card.",
+      "lat": -37.6690,
+      "lng": 144.8410
     }
   },
   "day6Options": [
@@ -23,7 +27,9 @@
       "category": "food",
       "desc": "Scenic ~1 hr drive to Yarra Valley for wine tastings and winery lunch (e.g., TarraWarra or Riverstone Estate).",
       "tip": "Pre-book winery lunch early—Christmas Eve hours are reduced.",
-      "map": "Yarra Valley Wineries VIC"
+      "map": "Yarra Valley Wineries VIC",
+      "lat": -37.6696,
+      "lng": 145.4426
     },
     {
       "title": "SEA LIFE Melbourne Aquarium",
@@ -31,7 +37,9 @@
       "category": "wildlife",
       "desc": "Explore underwater oceanariums, penguin playground, and interactive marine zones in the CBD.",
       "tip": "Check Christmas Eve closing time and pre-book online.",
-      "map": "SEA LIFE Melbourne Aquarium"
+      "map": "SEA LIFE Melbourne Aquarium",
+      "lat": -37.8206,
+      "lng": 144.9584
     },
     {
       "title": "Luna Park Melbourne (St Kilda)",
@@ -39,7 +47,9 @@
       "category": "sightseeing",
       "desc": "Ride the historic Scenic Railway wooden roller coaster and classic carnival rides by the beach.",
       "tip": "Confirm Christmas Eve opening hours before heading down.",
-      "map": "Luna Park Melbourne St Kilda"
+      "map": "Luna Park Melbourne St Kilda",
+      "lat": -37.8677,
+      "lng": 144.9769
     },
     {
       "title": "Relaxed CBD Shopping & Christmas Lights",
@@ -47,7 +57,9 @@
       "category": "market",
       "desc": "Browse Bourke Street Mall, Myer Christmas Windows, Federation Square, and festive laneway cafes.",
       "tip": "Many restaurants close early on Dec 24; reserve dinner ahead.",
-      "map": "Bourke Street Mall Melbourne"
+      "map": "Bourke Street Mall Melbourne",
+      "lat": -37.8136,
+      "lng": 144.9655
     }
   ],
   "days": [
@@ -69,6 +81,8 @@
           "desc": "Clear customs at Melbourne Airport (MEL) and head to Ground Floor of T123 Car Park (on-site: Avis, Budget, Europcar, Hertz, Redspot, SIXT).",
           "tip": "Bring your valid UK driving licence (no IDP needed), passport, and credit card in the driver’s name.",
           "map": "Melbourne Airport T123 Car Park",
+          "lat": -37.6690,
+          "lng": 144.8410,
           "done": false
         },
         {
@@ -79,6 +93,8 @@
           "desc": "Drive ~30 min to 94 Stanley Street, West Melbourne. Park and drop bags (early arrival requested; standard check-in from 2:00 PM).",
           "tip": "Confirm car parking access with reception on arrival.",
           "map": "The Marker Apartments Melbourne 94 Stanley Street",
+          "lat": -37.8091,
+          "lng": 144.9502,
           "done": false
         },
         {
@@ -89,6 +105,8 @@
           "desc": "Short walk from the apartment. Open 6:00 AM–3:00 PM with free entry—grab fresh market lunch, coffee, and local produce.",
           "tip": "Market closes promptly at 3:00 PM on Saturdays.",
           "map": "Queen Victoria Market Melbourne",
+          "lat": -37.8076,
+          "lng": 144.9568,
           "done": false
         },
         {
@@ -99,6 +117,8 @@
           "desc": "Settle into your 1 Bedroom Premier Apartment, then stroll through Royal Arcade, Block Arcade, and Hosier Lane.",
           "tip": "",
           "map": "Block Arcade Melbourne",
+          "lat": -37.8156,
+          "lng": 144.9646,
           "done": false
         }
       ],
@@ -109,21 +129,27 @@
             "area": "Queen St • QVM",
             "mustTry": "Hot Jam Donuts (molten raspberry plum jam)",
             "note": "Iconic vintage van outside the market; eaten piping hot.",
-            "map": "American Doughnut Kitchen Queen Victoria Market"
+            "map": "American Doughnut Kitchen Queen Victoria Market",
+            "lat": -37.8078,
+            "lng": 144.9574
           },
           {
             "name": "The Borek Shop",
             "area": "Dairy Produce Hall • QVM",
             "mustTry": "Cheese & Spinach Börek",
             "note": "Flaky, crisp Turkish pastry baked fresh all morning.",
-            "map": "The Borek Shop Queen Victoria Market"
+            "map": "The Borek Shop Queen Victoria Market",
+            "lat": -37.8071,
+            "lng": 144.9562
           },
           {
             "name": "Bratwurst Shop & Co",
             "area": "Dairy Produce Hall • QVM",
             "mustTry": "Traditional Bratwurst Roll with Sauerkraut",
             "note": "Grilled to order with spicy mustard and fried onions.",
-            "map": "Bratwurst Shop Queen Victoria Market"
+            "map": "Bratwurst Shop Queen Victoria Market",
+            "lat": -37.8073,
+            "lng": 144.9565
           }
         ],
         "dinner": [
@@ -132,21 +158,27 @@
             "area": "Little Bourke St • CBD",
             "mustTry": "Tagliolini al Nero (squid ink pasta) & Tipomisù",
             "note": "Celebrated Melbourne pasta bar; book ahead or try bar seating.",
-            "map": "Tipo 00 Melbourne"
+            "map": "Tipo 00 Melbourne",
+            "lat": -37.8135,
+            "lng": 144.9619
           },
           {
             "name": "Chin Chin",
             "area": "Flinders Lane • CBD",
             "mustTry": "Kingfish Sashimi & Caramelised Sticky Pork",
             "note": "Lively Southeast Asian diner right in the laneway precinct.",
-            "map": "Chin Chin Melbourne"
+            "map": "Chin Chin Melbourne",
+            "lat": -37.8156,
+            "lng": 144.9704
           },
           {
             "name": "Pellegrini's Espresso Bar",
             "area": "Bourke St • CBD",
             "mustTry": "Spaghetti Bolognese & House Watermelon Granita",
             "note": "1954 Melbourne heritage icon; casual, quick, and nostalgic.",
-            "map": "Pellegrini's Espresso Bar Melbourne"
+            "map": "Pellegrini's Espresso Bar Melbourne",
+            "lat": -37.8119,
+            "lng": 144.9706
           }
         ]
       }
@@ -169,6 +201,8 @@
           "desc": "Browse local art, handmade crafts, and stalls along the scenic bayside esplanade (Sundays 10:00 AM–4:00 PM).",
           "tip": "Great spot for brunch nearby on Acland Street.",
           "map": "St Kilda Esplanade Market",
+          "lat": -37.8669,
+          "lng": 144.9746,
           "done": false
         },
         {
@@ -179,6 +213,8 @@
           "desc": "Take a relaxing stroll around Albert Park Lake (famous F1 circuit views), then head up to Southbank riverside promenade.",
           "tip": "",
           "map": "Albert Park Lake Melbourne",
+          "lat": -37.8467,
+          "lng": 144.9702,
           "done": false
         },
         {
@@ -189,6 +225,8 @@
           "desc": "Catch golden-hour sunset views over Port Phillip Bay from St Kilda Pier.",
           "tip": "Optional: Book a free penguin viewing slot at penguins.org.au (opens Tuesdays at 10:00 AM AEDT for the following week).",
           "map": "St Kilda Pier Melbourne",
+          "lat": -37.8648,
+          "lng": 144.9658,
           "done": false
         }
       ],
@@ -199,21 +237,27 @@
             "area": "Carlisle St • St Kilda",
             "mustTry": "Baja Beer-Battered Fish Tacos & House Guacamole",
             "note": "Vibrant cantina steps from the Sunday market and Acland St.",
-            "map": "Radio Mexico St Kilda"
+            "map": "Radio Mexico St Kilda",
+            "lat": -37.8683,
+            "lng": 144.9806
           },
           {
             "name": "Stokehouse",
             "area": "St Kilda Foreshore",
             "mustTry": "Saltbush & Vinegar Potato Cake + Local Grilled Fish",
             "note": "Floor-to-ceiling Port Phillip Bay views right on the sand.",
-            "map": "Stokehouse St Kilda"
+            "map": "Stokehouse St Kilda",
+            "lat": -37.8677,
+            "lng": 144.9736
           },
           {
             "name": "Monarch Cakes",
             "area": "Acland St • St Kilda",
             "mustTry": "Baked Polish Cheesecake & Plum Kugelhopf",
             "note": "Historic European cake shop open since 1934 for sweet treats.",
-            "map": "Monarch Cakes St Kilda"
+            "map": "Monarch Cakes St Kilda",
+            "lat": -37.8682,
+            "lng": 144.9793
           }
         ],
         "dinner": [
@@ -222,21 +266,27 @@
             "area": "Acland St • St Kilda",
             "mustTry": "Handmade Squid Ink Linguine & Blackboard Pasta",
             "note": "Classic cosy Italian institution right near St Kilda Pier.",
-            "map": "Cicciolina St Kilda"
+            "map": "Cicciolina St Kilda",
+            "lat": -37.8685,
+            "lng": 144.9798
           },
           {
             "name": "Hotel Esplanade (Mya Tiger)",
             "area": "Upper Esplanade • St Kilda",
             "mustTry": "Roast Duck Pancakes & Crispy Skin Chicken",
             "note": "Upstairs Cantonese share-plates inside the iconic Espy.",
-            "map": "Hotel Esplanade St Kilda"
+            "map": "Hotel Esplanade St Kilda",
+            "lat": -37.8642,
+            "lng": 144.9740
           },
           {
             "name": "Yarra Botanica",
             "area": "Southbank Promenade",
             "mustTry": "Victorian Woodfired Sourdough Pizza & Grazing Board",
             "note": "Floating two-level river bar with skyline views.",
-            "map": "Yarra Botanica Southbank"
+            "map": "Yarra Botanica Southbank",
+            "lat": -37.8204,
+            "lng": 144.9628
           }
         ]
       }
@@ -259,6 +309,8 @@
           "desc": "Quick morning stop to admire the grand architecture and gardens on Spring Street (open Mon–Fri 8:30 AM–5:30 PM).",
           "tip": "Note: Free public interior tours have ended for 2026, so plan for a brief exterior/grounds visit.",
           "map": "Parliament House Melbourne",
+          "lat": -37.8110,
+          "lng": 144.9738,
           "done": false
         },
         {
@@ -269,6 +321,8 @@
           "desc": "Experience the safari bus tour across open savannah plains with rhinos, giraffes, zebras, and lions (open 9:00 AM–5:00 PM).",
           "tip": "Last entry is 3:30 PM. Pre-book tickets online at zoo.org.au.",
           "map": "Werribee Open Range Zoo",
+          "lat": -37.9219,
+          "lng": 144.6645,
           "done": false
         }
       ],
@@ -279,21 +333,27 @@
             "area": "K Rd • Werribee Park (next to Zoo)",
             "mustTry": "Wood-Fired Sourdough Pizza & Burrata Share Plates",
             "note": "Stylish estate winery dining 2 minutes from the Zoo entrance.",
-            "map": "Shadowfax Wines Werribee"
+            "map": "Shadowfax Wines Werribee",
+            "lat": -37.9293,
+            "lng": 144.6695
           },
           {
             "name": "Meerkat Bistro",
             "area": "Inside Werribee Open Range Zoo",
             "mustTry": "Chargrilled Aussie Beef Burger & Sweet Potato Fries",
             "note": "Easy mid-safari lunch overlooking the meerkat enclosure.",
-            "map": "Werribee Open Range Zoo"
+            "map": "Werribee Open Range Zoo",
+            "lat": -37.9215,
+            "lng": 144.6640
           },
           {
             "name": "Wolf on Watton",
             "area": "Watton St • Werribee",
             "mustTry": "Slow-Braised Lamb Shoulder & Crispy Polenta Chips",
             "note": "Modern Australian dining overlooking the Werribee River.",
-            "map": "Wolf on Watton Werribee"
+            "map": "Wolf on Watton Werribee",
+            "lat": -37.9016,
+            "lng": 144.6612
           }
         ],
         "dinner": [
@@ -302,21 +362,27 @@
             "area": "Victoria St • North Melbourne",
             "mustTry": "Veal Saltimbocca & House-Made Fettuccine",
             "note": "Old-school neighbourhood Italian a 5-minute walk from The Marker.",
-            "map": "Amiconi Restaurant North Melbourne"
+            "map": "Amiconi Restaurant North Melbourne",
+            "lat": -37.8058,
+            "lng": 144.9482
           },
           {
             "name": "Don Tojo",
             "area": "Victoria St • North Melbourne",
             "mustTry": "Aburi Salmon Nigiri & Pork Belly Karaage",
             "note": "Cosy local Japanese izakaya right around the corner from Stanley St.",
-            "map": "Don Tojo North Melbourne"
+            "map": "Don Tojo North Melbourne",
+            "lat": -37.8065,
+            "lng": 144.9532
           },
           {
             "name": "The Town Hall Hotel",
             "area": "Errol St • North Melbourne",
             "mustTry": "Classic Aussie Chicken Parma & Cold Pint",
             "note": "Friendly corner pub on Errol Street, 6 minutes from the apartment.",
-            "map": "Town Hall Hotel North Melbourne"
+            "map": "Town Hall Hotel North Melbourne",
+            "lat": -37.8047,
+            "lng": 144.9495
           }
         ]
       }
@@ -339,6 +405,8 @@
           "desc": "Drive ~47 minutes (52.4 km) east from The Marker Apartments into the lush Dandenong Ranges.",
           "tip": "Arrive at least 60 minutes before your scheduled train departure for check-in and boarding.",
           "map": "Puffing Billy Railway Belgrave Station",
+          "lat": -37.9096,
+          "lng": 145.3547,
           "done": false
         },
         {
@@ -349,6 +417,8 @@
           "desc": "Ride Australia’s iconic century-old steam railway winding through towering mountain ash forests and over timber trestle bridges.",
           "tip": "Must pre-book online at puffingbillyrailway.org.au—Christmas week sells out fast!",
           "map": "Puffing Billy Railway Belgrave",
+          "lat": -37.9096,
+          "lng": 145.3547,
           "done": false
         },
         {
@@ -359,6 +429,8 @@
           "desc": "Explore charming mountain villages for boutique shops, scones & tea rooms, or wander the tranquil lakeside gardens.",
           "tip": "Cooler up in the hills—pack a light layer.",
           "map": "Alfred Nicholas Memorial Gardens",
+          "lat": -37.8825,
+          "lng": 145.3542,
           "done": false
         }
       ],
@@ -369,21 +441,27 @@
             "area": "Main St • Belgrave",
             "mustTry": "Crispy Masala Dosa & Coconut Fish Curry",
             "note": "Acclaimed South Indian kitchen 2 minutes from Belgrave Station.",
-            "map": "Babaji's Kerala Kitchen Belgrave"
+            "map": "Babaji's Kerala Kitchen Belgrave",
+            "lat": -37.9091,
+            "lng": 145.3556
           },
           {
             "name": "Miss Marple's Tearoom",
             "area": "Sassafras Village",
             "mustTry": "Devonshire Tea (Warm Scones, Jam & Cream)",
             "note": "Beloved Tudor-style mountain tearoom in Sassafras.",
-            "map": "Miss Marple's Tearoom Sassafras"
+            "map": "Miss Marple's Tearoom Sassafras",
+            "lat": -37.8669,
+            "lng": 145.3522
           },
           {
             "name": "Olinda Tea House",
             "area": "Olinda",
             "mustTry": "Three-Tier Botanical High Tea & Bento Lunch",
             "note": "Set on tranquil forest grounds near Alfred Nicholas Gardens.",
-            "map": "Olinda Tea House"
+            "map": "Olinda Tea House",
+            "lat": -37.8548,
+            "lng": 145.3742
           }
         ],
         "dinner": [
@@ -392,21 +470,27 @@
             "area": "Olinda • Dandenong Ranges",
             "mustTry": "Traditional Steak & Ale Pie & Garden Deck Mains",
             "note": "Cosy English-style mountain pub tucked beneath tall gums.",
-            "map": "Pig & Whistle Tavern Olinda"
+            "map": "Pig & Whistle Tavern Olinda",
+            "lat": -37.8576,
+            "lng": 145.3679
           },
           {
             "name": "House of Fras",
             "area": "Sassafras",
             "mustTry": "Seasonal Victorian Lamb & Wood-Roasted Cauliflower",
             "note": "Refined modern Australian dinner in the hills before driving back.",
-            "map": "House of Fras Sassafras"
+            "map": "House of Fras Sassafras",
+            "lat": -37.8673,
+            "lng": 145.3531
           },
           {
             "name": "MoVida",
             "area": "Hosier Lane • CBD (back in town)",
             "mustTry": "Anchoa on Crouton with Smoked Tomato Sorbet & Beef Cheek",
             "note": "Iconic Melbourne Spanish tapas if dining back in the city.",
-            "map": "MoVida Hosier Lane Melbourne"
+            "map": "MoVida Hosier Lane Melbourne",
+            "lat": -37.8166,
+            "lng": 144.9691
           }
         ]
       }
@@ -429,6 +513,8 @@
           "desc": "Head south from The Marker Apartments across the bridge to Phillip Island (~1 hr 45 min–2 hrs).",
           "tip": "Pack warm windproof jackets in the car for the evening Penguin Parade.",
           "map": "Phillip Island VIC",
+          "lat": -38.5180,
+          "lng": 145.3600,
           "done": false
         },
         {
@@ -439,6 +525,8 @@
           "desc": "Stop for fresh seafood or casual café lunch in San Remo (just before the bridge) or in Cowes.",
           "tip": "",
           "map": "Cowes Phillip Island",
+          "lat": -38.4496,
+          "lng": 145.2398,
           "done": false
         },
         {
@@ -449,6 +537,8 @@
           "desc": "Stroll the elevated treetop boardwalks to spot wild koalas up close in natural bushland (open until 5:00 PM).",
           "tip": "Consider a 3 Parks Pass on penguins.org.au if combining with Churchill Island & Penguin Parade.",
           "map": "Koala Conservation Reserve Phillip Island",
+          "lat": -38.4806,
+          "lng": 145.2636,
           "done": false
         },
         {
@@ -459,6 +549,8 @@
           "desc": "Visit Churchill Island Heritage Farm (last entry 4:00 PM) or enjoy dramatic coastal views at Cape Woolamai.",
           "tip": "",
           "map": "Churchill Island Heritage Farm",
+          "lat": -38.5008,
+          "lng": 145.3372,
           "done": false
         },
         {
@@ -469,6 +561,8 @@
           "desc": "Eat early in town before heading out to the western tip of the island.",
           "tip": "Recommended—dinner spots get busy and The Nobbies café is closed.",
           "map": "Thompson Avenue Cowes",
+          "lat": -38.4493,
+          "lng": 145.2402,
           "done": false
         },
         {
@@ -479,6 +573,8 @@
           "desc": "Walk the free coastal boardwalks for dramatic sunset cliff views and Seal Rocks lookout.",
           "tip": "Note: The Nobbies Centre building and toilets are closed.",
           "map": "The Nobbies Phillip Island",
+          "lat": -38.5204,
+          "lng": 145.1157,
           "done": false
         },
         {
@@ -489,6 +585,8 @@
           "desc": "Arrive by 7:30 PM to get good seating before little penguins waddle ashore around 8:30–8:45 PM.",
           "tip": "Pre-book tickets at penguins.org.au. Bring a warm windproof jacket—it gets chilly by the ocean!",
           "map": "Phillip Island Penguin Parade",
+          "lat": -38.5105,
+          "lng": 145.1489,
           "done": false
         },
         {
@@ -499,6 +597,8 @@
           "desc": "Allow ~2 hours with post-parade exit traffic back to The Marker Apartments.",
           "tip": "Drive carefully and watch for wildlife on island roads after dark.",
           "map": "The Marker Apartments Melbourne",
+          "lat": -37.8091,
+          "lng": 144.9502,
           "done": false
         }
       ],
@@ -509,21 +609,27 @@
             "area": "San Remo Pier (before bridge)",
             "mustTry": "Fresh-Caught Flake & Chips + Salt & Pepper Calamari",
             "note": "Straight off the trawlers; eat by the jetty at noon.",
-            "map": "San Remo Fisherman's Co-Op"
+            "map": "San Remo Fisherman's Co-Op",
+            "lat": -38.5194,
+            "lng": 145.3688
           },
           {
             "name": "The Waterboy Cafe",
             "area": "Chapel St • Cowes",
             "mustTry": "Smashed Avo with Whipped Feta & Crispy Halloumi Bowl",
             "note": "Island favourite for specialty coffee and fresh coastal brunch.",
-            "map": "The Waterboy Cafe Cowes"
+            "map": "The Waterboy Cafe Cowes",
+            "lat": -38.4508,
+            "lng": 145.2385
           },
           {
             "name": "Saltwater Phillip Island",
             "area": "Newhaven Pier",
             "mustTry": "Bass Strait Seafood Chowder & Grilled Snapper",
             "note": "270-degree water views right across the San Remo bridge.",
-            "map": "Saltwater Phillip Island Newhaven"
+            "map": "Saltwater Phillip Island Newhaven",
+            "lat": -38.5166,
+            "lng": 145.3596
           }
         ],
         "dinner": [
@@ -532,21 +638,27 @@
             "area": "The Esplanade • Cowes",
             "mustTry": "Chargrilled Porterhouse & Crispy Skin Barramundi",
             "note": "Overlooks Cowes pier; ideal for a 5:00 PM early seating.",
-            "map": "Beach HQ Cowes"
+            "map": "Beach HQ Cowes",
+            "lat": -38.4487,
+            "lng": 145.2409
           },
           {
             "name": "Rusty Water Brewery",
             "area": "Phillip Island Rd • Cowes",
             "mustTry": "Beer-Battered Fish & Chips + Slow-Cooked Pork Ribs",
             "note": "Local craft micro-brewery on the route out toward The Nobbies.",
-            "map": "Rusty Water Brewery Phillip Island"
+            "map": "Rusty Water Brewery Phillip Island",
+            "lat": -38.4731,
+            "lng": 145.2435
           },
           {
             "name": "Pino's Trattoria",
             "area": "Thompson Ave • Cowes",
             "mustTry": "Wood-Fired Capricciosa Pizza & Garlic Prawn Pasta",
             "note": "Fast, family-friendly Italian right on Cowes main strip.",
-            "map": "Pino's Trattoria Cowes"
+            "map": "Pino's Trattoria Cowes",
+            "lat": -38.4493,
+            "lng": 145.2402
           }
         ]
       }
@@ -569,6 +681,8 @@
           "desc": "Choose between Yarra Valley wineries (~1 hr drive), SEA LIFE Melbourne Aquarium, Luna Park (St Kilda), or relaxed CBD shopping.",
           "tip": "Christmas Eve alert: Many shops, attractions, and restaurants close early—pre-book lunch or dinner if dining out.",
           "map": "Melbourne CBD",
+          "lat": -37.8136,
+          "lng": 144.9655,
           "done": false
         }
       ],
@@ -579,21 +693,27 @@
             "area": "Yarra Glen • Yarra Valley",
             "mustTry": "Estate Pinot Noir Flight & Wood-Roasted Duck Breast",
             "note": "Architectural hillside cellar door (~1 hr drive from CBD).",
-            "map": "TarraWarra Estate Yarra Valley"
+            "map": "TarraWarra Estate Yarra Valley",
+            "lat": -37.6696,
+            "lng": 145.4426
           },
           {
             "name": "Hardware Société",
             "area": "Katherine Place • CBD",
             "mustTry": "Baked Eggs with Chorizo & Brioche French Toast",
             "note": "Signature Melbourne laneway brunch; arrive early on Dec 24.",
-            "map": "Hardware Societe Katherine Place Melbourne"
+            "map": "Hardware Societe Katherine Place Melbourne",
+            "lat": -37.8172,
+            "lng": 144.9558
           },
           {
             "name": "Lune Croissanterie",
             "area": "Russell St • CBD",
             "mustTry": "Twice-Baked Almond Croissant & Kouign-Amann",
             "note": "World-famous laminated pastries; grab & go before shopping.",
-            "map": "Lune Croissanterie Melbourne CBD"
+            "map": "Lune Croissanterie Melbourne CBD",
+            "lat": -37.8124,
+            "lng": 144.9672
           }
         ],
         "dinner": [
@@ -602,21 +722,27 @@
             "area": "Crown • Southbank",
             "mustTry": "Woodfired Dry-Aged Rib-Eye & Wagyu Fat Potatoes",
             "note": "Reliable Christmas Eve open hours inside Crown; book early.",
-            "map": "Rockpool Bar & Grill Melbourne"
+            "map": "Rockpool Bar & Grill Melbourne",
+            "lat": -37.8226,
+            "lng": 144.9586
           },
           {
             "name": "Spice Temple",
             "area": "Crown • Southbank",
             "mustTry": "Yu Xiang Fried Eggplant & Spicy Numbed Wontons",
             "note": "Moody, bold regional Chinese dining open over the holidays.",
-            "map": "Spice Temple Melbourne"
+            "map": "Spice Temple Melbourne",
+            "lat": -37.8223,
+            "lng": 144.9594
           },
           {
             "name": "Cumulus Inc.",
             "area": "Flinders Lane • CBD",
             "mustTry": "Slow-Roasted Lamb Shoulder & Tuna Tartare",
             "note": "Quintessential Flinders Lane dining room; check Dec 24 closing.",
-            "map": "Cumulus Inc Melbourne"
+            "map": "Cumulus Inc Melbourne",
+            "lat": -37.8149,
+            "lng": 144.9731
           }
         ]
       }
@@ -639,6 +765,8 @@
           "desc": "Pack up, double-check passports & chargers, and check out before 10:00 AM.",
           "tip": "Refuel the rental car before returning (check fuel station hours on Christmas morning).",
           "map": "The Marker Apartments Melbourne",
+          "lat": -37.8091,
+          "lng": 144.9502,
           "done": false
         },
         {
@@ -649,6 +777,8 @@
           "desc": "Drive ~30 min to Melbourne Airport (MEL), drop off the rental car at T123 Car Park, and head to your departure terminal.",
           "tip": "Safe travels home and Merry Christmas!",
           "map": "Melbourne Airport MEL",
+          "lat": -37.6690,
+          "lng": 144.8410,
           "done": false
         }
       ],
@@ -659,21 +789,27 @@
             "area": "Southbank (Open Christmas Day)",
             "mustTry": "Barista Flat White, Dim Sum & Woodfired Sandwiches",
             "note": "One of the few precincts guaranteed open on Christmas morning.",
-            "map": "Crown Melbourne Southbank"
+            "map": "Crown Melbourne Southbank",
+            "lat": -37.8232,
+            "lng": 144.9581
           },
           {
             "name": "Brunetti Classico",
             "area": "Flinders Lane • CBD",
             "mustTry": "Artisanal Pistachio Cannoli & Traditional Panettone",
             "note": "Confirm holiday hours on Dec 24; ideal for a sweet farewell.",
-            "map": "Brunetti Classico Flinders Lane"
+            "map": "Brunetti Classico Flinders Lane",
+            "lat": -37.8175,
+            "lng": 144.9609
           },
           {
             "name": "QVM Day-Before Picnic Prep",
             "area": "The Marker Apartments (bought Dec 24)",
             "mustTry": "Fresh Croissants, Summer Stone Fruit & Cold Brew",
             "note": "Most Stanley St cafés close Dec 25—stock up the day before.",
-            "map": "The Marker Apartments Melbourne"
+            "map": "The Marker Apartments Melbourne",
+            "lat": -37.8091,
+            "lng": 144.9502
           }
         ],
         "dinner": [
@@ -682,21 +818,27 @@
             "area": "MEL Airport • Terminal 2",
             "mustTry": "Spanish Tapas Bocadillos & Jamón Ibérico Plate",
             "note": "Airside international terminal spot for a proper final meal.",
-            "map": "Melbourne Airport Terminal 2"
+            "map": "Melbourne Airport Terminal 2",
+            "lat": -37.6695,
+            "lng": 144.8420
           },
           {
             "name": "Two Johns Taphouse",
             "area": "MEL Airport • Terminal 2/3",
             "mustTry": "Aussie Angus Beef Burger & Victorian Pale Ale",
             "note": "Relaxed pub-style dining open Christmas Day inside MEL.",
-            "map": "Two Johns Taphouse Melbourne Airport"
+            "map": "Two Johns Taphouse Melbourne Airport",
+            "lat": -37.6698,
+            "lng": 144.8426
           },
           {
             "name": "Axil Coffee Roasters",
             "area": "MEL Airport • Terminal 2",
             "mustTry": "Melbourne Flat White & Warm Chicken Avocado Toastie",
             "note": "One last specialty Melbourne coffee before boarding.",
-            "map": "Axil Coffee Roasters Melbourne Airport"
+            "map": "Axil Coffee Roasters Melbourne Airport",
+            "lat": -37.6692,
+            "lng": 144.8414
           }
         ]
       }

@@ -1990,6 +1990,222 @@ dialog[open]:where(:not([data-closing]))::backdrop {
   border-block-start: 1px dashed var(--rule);
 }
 
+/* ==================== INTERACTIVE ROUTE MAP ==================== */
+.map-card {
+  background: var(--surface);
+  border: 1px solid var(--rule-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-paper);
+  overflow: hidden;
+}
+
+.week-map-card {
+  margin-block-end: 1.25rem;
+}
+
+.map-card__head {
+  padding: 0.75rem 1rem;
+  border-block-end: 1px solid var(--rule);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.map-card__title-group {
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.map-card__title {
+  font-family: var(--font-display);
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.map-card__controls {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: wrap;
+}
+
+.map-card__controls .btn[aria-pressed="true"] {
+  background: var(--ochre-tint);
+  border-color: var(--ochre);
+  color: var(--ochre);
+}
+
+.map-card__body[hidden] {
+  display: none;
+}
+
+.leaflet-host {
+  inline-size: 100%;
+  block-size: clamp(16rem, 34vw, 21.5rem);
+  background: var(--paper-deep);
+  z-index: 1;
+}
+
+.leaflet-host--week {
+  block-size: clamp(17rem, 36vw, 23rem);
+}
+
+.map-fallback {
+  padding: 1.5rem;
+  text-align: center;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+/* Warm archival paper tint on map tiles, inverted cleanly for Dark Ink mode */
+.leaflet-tile-pane {
+  filter: sepia(0.16) saturate(0.88) contrast(0.98);
+}
+
+[data-theme="dark"] .leaflet-tile-pane {
+  filter: invert(0.92) hue-rotate(180deg) brightness(0.93) contrast(0.92);
+}
+
+.leaflet-container {
+  font-family: var(--font-body);
+}
+
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--rule-strong);
+  box-shadow: var(--shadow-lift);
+}
+
+.leaflet-popup-content {
+  margin: 0.7rem 0.85rem;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+}
+
+.map-popup__kicker {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--muted);
+  margin-block-end: 0.2rem;
+}
+
+.map-popup__title {
+  font-weight: 700;
+  font-size: 0.875rem;
+  color: var(--ink);
+  margin-block-end: 0.25rem;
+}
+
+.map-popup__note {
+  font-size: 0.76rem;
+  color: var(--ink-soft);
+  margin-block-bottom: 0.45rem;
+  margin-block-end: 0.45rem;
+}
+
+.map-popup__actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding-block-start: 0.35rem;
+  border-block-start: 1px dashed var(--rule);
+}
+
+.map-pin {
+  display: grid;
+  place-items: center;
+  inline-size: 1.75rem;
+  block-size: 1.75rem;
+  border-radius: 50%;
+  border: 2px solid var(--surface);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 700;
+  box-shadow: 0 2px 6px oklch(15% 0.02 60 / 0.35);
+}
+
+.map-pin--done {
+  background: var(--eucalyptus);
+}
+
+.map-pin--home {
+  border-radius: 0.4rem;
+  background: var(--ink);
+  color: var(--paper);
+}
+
+.map-pin--food {
+  inline-size: 1.55rem;
+  block-size: 1.55rem;
+  background: var(--ochre);
+  color: var(--accent-ink);
+  font-size: 0.68rem;
+}
+
+.map-legend {
+  padding: 0.5rem 1rem;
+  border-block-start: 1px solid var(--rule);
+  background: var(--paper);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem 1rem;
+  font-family: var(--font-mono);
+  font-size: 0.69rem;
+  color: var(--muted);
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.legend-dot {
+  inline-size: 0.62rem;
+  block-size: 0.62rem;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.legend-dot--home {
+  border-radius: 0.18rem;
+  background: var(--ink);
+}
+
+.legend-dot--stop {
+  background: var(--accent);
+}
+
+.legend-dot--done {
+  background: var(--eucalyptus);
+}
+
+.legend-dot--food {
+  background: var(--ochre);
+}
+
+.stop-links {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.85rem;
+}
+
 /* ==================== PRINT SHEET ==================== */
 @media print {
   body {
@@ -1999,6 +2215,7 @@ dialog[open]:where(:not([data-closing]))::backdrop {
   }
   .masthead__controls,
   .day-ribbon-wrap,
+  .map-card,
   .quick-picks,
   .stop-actions,
   .checklist-form,
