@@ -1,0 +1,1699 @@
+/**
+ * Melbourne Field Guide — Shared Trip Planner
+ * Zero-build modular JS with localStorage persistence, canonical JSON sync,
+ * compressed #trip= URL sharing, native <dialog> & <popover> top-layer handling,
+ * View Transitions, and progressive-enhancement fallbacks.
+ */
+
+const STORAGE_KEY = 'melbourne_trip_planner_2026_v2';
+const LEGACY_STORAGE_KEY = 'melbourne_trip_planner_2026_v1';
+const THEME_STORAGE_KEY = 'melbourne_theme';
+
+const CATEGORIES = {
+  drive: {
+    label: 'Drive & Transit',
+    cls: 'cat-badge--drive',
+    icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 17h14v-5l-2-5H7l-2 5v5z"/><circle cx="7.5" cy="17" r="1.5"/><circle cx="16.5" cy="17" r="1.5"/></svg>'
+  },
+  stay: {
+    label: 'Hotel & Logistics',
+    cls: 'cat-badge--stay',
+    icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18"/><path d="M5 21V7l8-4v18"/><path d="M19 21V11l-6-4"/></svg>'
+  },
+  market: {
+    label: 'Market & Shop',
+    cls: 'cat-badge--market',
+    icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/><line x1="3" y1="6" x2="21" y2="6"/><path d="M16 10a4 4 0 0 1-8 0"/></svg>'
+  },
+  sightseeing: {
+    label: 'Sightseeing',
+    cls: 'cat-badge--sightseeing',
+    icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>'
+  },
+  wildlife: {
+    label: 'Wildlife & Nature',
+    cls: 'cat-badge--wildlife',
+    icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>'
+  },
+  food: {
+    label: 'Food & Dining',
+    cls: 'cat-badge--food',
+    icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3zm0 0v7"/></svg>'
+  }
+};
+
+/**
+ * Fallback canonical dataset (mirrors data/itinerary.json so file:// also works)
+ */
+const EMBEDDED_DEFAULT = {
+  version: 2,
+  meta: {
+    accommodation: {
+      name: 'The Marker Apartments',
+      address: '94 Stanley Street, West Melbourne VIC 3003',
+      copyText: 'The Marker Apartments Melbourne, 94 Stanley Street, West Melbourne VIC 3003',
+      hours: 'Check-in: 2:00 PM • Check-out: 10:00 AM'
+    },
+    carRental: {
+      name: 'MEL Airport Car Rental',
+      location: 'Ground Floor, T123 Car Park (Avis, Budget, Europcar, Hertz, Redspot, SIXT).',
+      requirements: 'Bring: UK driving licence (no IDP), passport & credit card.'
+    }
+  },
+  day6Options: [
+    {
+      title: 'Yarra Valley Wineries Day Trip',
+      time: '10:30 AM – 4:00 PM',
+      category: 'food',
+      desc: 'Scenic ~1 hr drive to Yarra Valley for wine tastings and winery lunch (e.g., TarraWarra or Riverstone Estate).',
+      tip: 'Pre-book winery lunch early—Christmas Eve hours are reduced.',
+      map: 'Yarra Valley Wineries VIC'
+    },
+    {
+      title: 'SEA LIFE Melbourne Aquarium',
+      time: '10:30 AM – 1:00 PM',
+      category: 'wildlife',
+      desc: 'Explore underwater oceanariums, penguin playground, and interactive marine zones in the CBD.',
+      tip: 'Check Christmas Eve closing time and pre-book online.',
+      map: 'SEA LIFE Melbourne Aquarium'
+    },
+    {
+      title: 'Luna Park Melbourne (St Kilda)',
+      time: '11:00 AM – 2:30 PM',
+      category: 'sightseeing',
+      desc: 'Ride the historic Scenic Railway wooden roller coaster and classic carnival rides by the beach.',
+      tip: 'Confirm Christmas Eve opening hours before heading down.',
+      map: 'Luna Park Melbourne St Kilda'
+    },
+    {
+      title: 'Relaxed CBD Shopping & Christmas Lights',
+      time: '1:00 PM – 6:00 PM',
+      category: 'market',
+      desc: 'Browse Bourke Street Mall, Myer Christmas Windows, Federation Square, and festive laneway cafes.',
+      tip: 'Many restaurants close early on Dec 24; reserve dinner ahead.',
+      map: 'Bourke Street Mall Melbourne'
+    }
+  ],
+  days: [
+    {
+      id: 'day-1',
+      dayNum: 1,
+      dateShort: 'Dec 19',
+      weekday: 'Sat',
+      fullDate: 'Saturday, Dec 19, 2026',
+      title: 'Arrival, Car Pickup & Queen Victoria Market',
+      subtitle: 'Touch down at MEL, settle in at The Marker Apartments, and explore the CBD.',
+      driveSummary: '~30 min airport drive',
+      items: [
+        {
+          id: 'd1-1',
+          time: '10:00 AM – 11:30 AM',
+          title: 'Land at MEL & Pick Up Rental Car',
+          category: 'drive',
+          desc: 'Clear customs at Melbourne Airport (MEL) and head to Ground Floor of T123 Car Park (on-site: Avis, Budget, Europcar, Hertz, Redspot, SIXT).',
+          tip: 'Bring your valid UK driving licence (no IDP needed), passport, and credit card in the driver’s name.',
+          map: 'Melbourne Airport T123 Car Park',
+          done: false
+        },
+        {
+          id: 'd1-2',
+          time: '11:30 AM – 12:00 PM',
+          title: 'Drive to The Marker Apartments & Drop Bags',
+          category: 'stay',
+          desc: 'Drive ~30 min to 94 Stanley Street, West Melbourne. Park and drop bags (early arrival requested; standard check-in from 2:00 PM).',
+          tip: 'Confirm car parking access with reception on arrival.',
+          map: 'The Marker Apartments Melbourne 94 Stanley Street',
+          done: false
+        },
+        {
+          id: 'd1-3',
+          time: '12:00 PM – 3:00 PM',
+          title: 'Queen Victoria Market Lunch & Browsing',
+          category: 'market',
+          desc: 'Short walk from the apartment. Open 6:00 AM–3:00 PM with free entry—grab fresh market lunch, coffee, and local produce.',
+          tip: 'Market closes promptly at 3:00 PM on Saturdays.',
+          map: 'Queen Victoria Market Melbourne',
+          done: false
+        },
+        {
+          id: 'd1-4',
+          time: 'Afternoon',
+          title: 'Check-In & Melbourne CBD Arcades / Laneways',
+          category: 'sightseeing',
+          desc: 'Settle into your 1 Bedroom Premier Apartment, then stroll through Royal Arcade, Block Arcade, and Hosier Lane.',
+          tip: '',
+          map: 'Block Arcade Melbourne',
+          done: false
+        }
+      ],
+      dining: {
+        lunch: [
+          { name: 'American Doughnut Kitchen', area: 'Queen St • QVM', mustTry: 'Hot Jam Donuts (molten raspberry plum jam)', note: 'Iconic vintage van outside the market; eaten piping hot.', map: 'American Doughnut Kitchen Queen Victoria Market' },
+          { name: 'The Borek Shop', area: 'Dairy Produce Hall • QVM', mustTry: 'Cheese & Spinach Börek', note: 'Flaky, crisp Turkish pastry baked fresh all morning.', map: 'The Borek Shop Queen Victoria Market' },
+          { name: 'Bratwurst Shop & Co', area: 'Dairy Produce Hall • QVM', mustTry: 'Traditional Bratwurst Roll with Sauerkraut', note: 'Grilled to order with spicy mustard and fried onions.', map: 'Bratwurst Shop Queen Victoria Market' }
+        ],
+        dinner: [
+          { name: 'Tipo 00', area: 'Little Bourke St • CBD', mustTry: 'Tagliolini al Nero (squid ink pasta) & Tipomisù', note: 'Celebrated Melbourne pasta bar; book ahead or try bar seating.', map: 'Tipo 00 Melbourne' },
+          { name: 'Chin Chin', area: 'Flinders Lane • CBD', mustTry: 'Kingfish Sashimi & Caramelised Sticky Pork', note: 'Lively Southeast Asian diner right in the laneway precinct.', map: 'Chin Chin Melbourne' },
+          { name: "Pellegrini's Espresso Bar", area: 'Bourke St • CBD', mustTry: 'Spaghetti Bolognese & House Watermelon Granita', note: '1954 Melbourne heritage icon; casual, quick, and nostalgic.', map: "Pellegrini's Espresso Bar Melbourne" }
+        ]
+      }
+    },
+    {
+      id: 'day-2',
+      dayNum: 2,
+      dateShort: 'Dec 20',
+      weekday: 'Sun',
+      fullDate: 'Sunday, Dec 20, 2026',
+      title: 'Sunday Market, Albert Park & St Kilda',
+      subtitle: 'Bayside market morning, lakeside stroll, Southbank culture, and pier sunset.',
+      driveSummary: 'Short city/bayside drives',
+      items: [
+        {
+          id: 'd2-1',
+          time: '10:00 AM – 12:30 PM',
+          title: 'St Kilda Esplanade Market',
+          category: 'market',
+          desc: 'Browse local art, handmade crafts, and stalls along the scenic bayside esplanade (Sundays 10:00 AM–4:00 PM).',
+          tip: 'Great spot for brunch nearby on Acland Street.',
+          map: 'St Kilda Esplanade Market',
+          done: false
+        },
+        {
+          id: 'd2-2',
+          time: '1:30 PM – 4:30 PM',
+          title: 'Albert Park Lake & Southbank Cultural Precinct',
+          category: 'sightseeing',
+          desc: 'Take a relaxing stroll around Albert Park Lake (famous F1 circuit views), then head up to Southbank riverside promenade.',
+          tip: '',
+          map: 'Albert Park Lake Melbourne',
+          done: false
+        },
+        {
+          id: 'd2-3',
+          time: 'Sunset / Evening',
+          title: 'St Kilda Pier Sunset (& Little Penguins)',
+          category: 'wildlife',
+          desc: 'Catch golden-hour sunset views over Port Phillip Bay from St Kilda Pier.',
+          tip: 'Optional: Book a free penguin viewing slot at penguins.org.au (opens Tuesdays at 10:00 AM AEDT for the following week).',
+          map: 'St Kilda Pier Melbourne',
+          done: false
+        }
+      ],
+      dining: {
+        lunch: [
+          { name: 'Radio Mexico', area: 'Carlisle St • St Kilda', mustTry: 'Baja Beer-Battered Fish Tacos & House Guacamole', note: 'Vibrant cantina steps from the Sunday market and Acland St.', map: 'Radio Mexico St Kilda' },
+          { name: 'Stokehouse', area: 'St Kilda Foreshore', mustTry: 'Saltbush & Vinegar Potato Cake + Local Grilled Fish', note: 'Floor-to-ceiling Port Phillip Bay views right on the sand.', map: 'Stokehouse St Kilda' },
+          { name: 'Monarch Cakes', area: 'Acland St • St Kilda', mustTry: 'Baked Polish Cheesecake & Plum Kugelhopf', note: 'Historic European cake shop open since 1934 for sweet treats.', map: 'Monarch Cakes St Kilda' }
+        ],
+        dinner: [
+          { name: 'Cicciolina', area: 'Acland St • St Kilda', mustTry: 'Handmade Squid Ink Linguine & Blackboard Pasta', note: 'Classic cosy Italian institution right near St Kilda Pier.', map: 'Cicciolina St Kilda' },
+          { name: 'Hotel Esplanade (Mya Tiger)', area: 'Upper Esplanade • St Kilda', mustTry: 'Roast Duck Pancakes & Crispy Skin Chicken', note: 'Upstairs Cantonese share-plates inside the iconic Espy.', map: 'Hotel Esplanade St Kilda' },
+          { name: 'Yarra Botanica', area: 'Southbank Promenade', mustTry: 'Victorian Woodfired Sourdough Pizza & Grazing Board', note: 'Floating two-level river bar with skyline views.', map: 'Yarra Botanica Southbank' }
+        ]
+      }
+    },
+    {
+      id: 'day-3',
+      dayNum: 3,
+      dateShort: 'Dec 21',
+      weekday: 'Mon',
+      fullDate: 'Monday, Dec 21, 2026',
+      title: 'Parliament House & Werribee Open Range Zoo',
+      subtitle: 'Historic civic stop in the morning followed by an open-range African safari.',
+      driveSummary: '~35–40 min drive west',
+      items: [
+        {
+          id: 'd3-1',
+          time: '9:30 AM – 10:15 AM',
+          title: 'Parliament House (Exterior & Grounds)',
+          category: 'sightseeing',
+          desc: 'Quick morning stop to admire the grand architecture and gardens on Spring Street (open Mon–Fri 8:30 AM–5:30 PM).',
+          tip: 'Note: Free public interior tours have ended for 2026, so plan for a brief exterior/grounds visit.',
+          map: 'Parliament House Melbourne',
+          done: false
+        },
+        {
+          id: 'd3-2',
+          time: '11:00 AM – 4:30 PM',
+          title: 'Werribee Open Range Zoo',
+          category: 'wildlife',
+          desc: 'Experience the safari bus tour across open savannah plains with rhinos, giraffes, zebras, and lions (open 9:00 AM–5:00 PM).',
+          tip: 'Last entry is 3:30 PM. Pre-book tickets online at zoo.org.au.',
+          map: 'Werribee Open Range Zoo',
+          done: false
+        }
+      ],
+      dining: {
+        lunch: [
+          { name: 'Shadowfax Wines', area: 'K Rd • Werribee Park (next to Zoo)', mustTry: 'Wood-Fired Sourdough Pizza & Burrata Share Plates', note: 'Stylish estate winery dining 2 minutes from the Zoo entrance.', map: 'Shadowfax Wines Werribee' },
+          { name: 'Meerkat Bistro', area: 'Inside Werribee Open Range Zoo', mustTry: 'Chargrilled Aussie Beef Burger & Sweet Potato Fries', note: 'Easy mid-safari lunch overlooking the meerkat enclosure.', map: 'Werribee Open Range Zoo' },
+          { name: 'Wolf on Watton', area: 'Watton St • Werribee', mustTry: 'Slow-Braised Lamb Shoulder & Crispy Polenta Chips', note: 'Modern Australian dining overlooking the Werribee River.', map: 'Wolf on Watton Werribee' }
+        ],
+        dinner: [
+          { name: 'Amiconi Restaurant', area: 'Victoria St • North Melbourne', mustTry: 'Veal Saltimbocca & House-Made Fettuccine', note: 'Old-school neighbourhood Italian a 5-minute walk from The Marker.', map: 'Amiconi Restaurant North Melbourne' },
+          { name: 'Don Tojo', area: 'Victoria St • North Melbourne', mustTry: 'Aburi Salmon Nigiri & Pork Belly Karaage', note: 'Cosy local Japanese izakaya right around the corner from Stanley St.', map: 'Don Tojo North Melbourne' },
+          { name: 'The Town Hall Hotel', area: 'Errol St • North Melbourne', mustTry: 'Classic Aussie Chicken Parma & Cold Pint', note: 'Friendly corner pub on Errol Street, 6 minutes from the apartment.', map: 'Town Hall Hotel North Melbourne' }
+        ]
+      }
+    },
+    {
+      id: 'day-4',
+      dayNum: 4,
+      dateShort: 'Dec 22',
+      weekday: 'Tue',
+      fullDate: 'Tuesday, Dec 22, 2026',
+      title: 'Dandenong Ranges & Puffing Billy Railway',
+      subtitle: 'Historic steam train through fern gullies and charming mountain villages.',
+      driveSummary: '~47 min drive (52.4 km)',
+      items: [
+        {
+          id: 'd4-1',
+          time: 'Morning',
+          title: 'Drive to Belgrave Station',
+          category: 'drive',
+          desc: 'Drive ~47 minutes (52.4 km) east from The Marker Apartments into the lush Dandenong Ranges.',
+          tip: 'Arrive at least 60 minutes before your scheduled train departure for check-in and boarding.',
+          map: 'Puffing Billy Railway Belgrave Station',
+          done: false
+        },
+        {
+          id: 'd4-2',
+          time: 'Late Morning – Early Afternoon',
+          title: 'Puffing Billy Historic Steam Train',
+          category: 'sightseeing',
+          desc: 'Ride Australia’s iconic century-old steam railway winding through towering mountain ash forests and over timber trestle bridges.',
+          tip: 'Must pre-book online at puffingbillyrailway.org.au—Christmas week sells out fast!',
+          map: 'Puffing Billy Railway Belgrave',
+          done: false
+        },
+        {
+          id: 'd4-3',
+          time: 'Afternoon',
+          title: 'Sassafras, Olinda & Alfred Nicholas Gardens',
+          category: 'wildlife',
+          desc: 'Explore charming mountain villages for boutique shops, scones & tea rooms, or wander the tranquil lakeside gardens.',
+          tip: 'Cooler up in the hills—pack a light layer.',
+          map: 'Alfred Nicholas Memorial Gardens',
+          done: false
+        }
+      ],
+      dining: {
+        lunch: [
+          { name: "Babaji's Kerala Kitchen", area: 'Main St • Belgrave', mustTry: 'Crispy Masala Dosa & Coconut Fish Curry', note: 'Acclaimed South Indian kitchen 2 minutes from Belgrave Station.', map: "Babaji's Kerala Kitchen Belgrave" },
+          { name: "Miss Marple's Tearoom", area: 'Sassafras Village', mustTry: 'Devonshire Tea (Warm Scones, Jam & Cream)', note: 'Beloved Tudor-style mountain tearoom in Sassafras.', map: "Miss Marple's Tearoom Sassafras" },
+          { name: 'Olinda Tea House', area: 'Olinda', mustTry: 'Three-Tier Botanical High Tea & Bento Lunch', note: 'Set on tranquil forest grounds near Alfred Nicholas Gardens.', map: 'Olinda Tea House' }
+        ],
+        dinner: [
+          { name: 'Pig & Whistle Tavern', area: 'Olinda • Dandenong Ranges', mustTry: 'Traditional Steak & Ale Pie & Garden Deck Mains', note: 'Cosy English-style mountain pub tucked beneath tall gums.', map: 'Pig & Whistle Tavern Olinda' },
+          { name: 'House of Fras', area: 'Sassafras', mustTry: 'Seasonal Victorian Lamb & Wood-Roasted Cauliflower', note: 'Refined modern Australian dinner in the hills before driving back.', map: 'House of Fras Sassafras' },
+          { name: 'MoVida', area: 'Hosier Lane • CBD (back in town)', mustTry: 'Anchoa on Crouton with Smoked Tomato Sorbet & Beef Cheek', note: 'Iconic Melbourne Spanish tapas if dining back in the city.', map: 'MoVida Hosier Lane Melbourne' }
+        ]
+      }
+    },
+    {
+      id: 'day-5',
+      dayNum: 5,
+      dateShort: 'Dec 23',
+      weekday: 'Wed',
+      fullDate: 'Wednesday, Dec 23, 2026',
+      title: 'Phillip Island (Full Day Adventure)',
+      subtitle: 'Coastal cliffs, treetop koalas, sunset at The Nobbies, and the Penguin Parade.',
+      driveSummary: '~1h 45m–2h each way',
+      items: [
+        {
+          id: 'd5-1',
+          time: '10:00 AM – 11:45 AM',
+          title: 'Depart Melbourne for Phillip Island',
+          category: 'drive',
+          desc: 'Head south from The Marker Apartments across the bridge to Phillip Island (~1 hr 45 min–2 hrs).',
+          tip: 'Pack warm windproof jackets in the car for the evening Penguin Parade.',
+          map: 'Phillip Island VIC',
+          done: false
+        },
+        {
+          id: 'd5-2',
+          time: '12:00 PM – 1:15 PM',
+          title: 'Lunch in San Remo or Cowes',
+          category: 'food',
+          desc: 'Stop for fresh seafood or casual café lunch in San Remo (just before the bridge) or in Cowes.',
+          tip: '',
+          map: 'Cowes Phillip Island',
+          done: false
+        },
+        {
+          id: 'd5-3',
+          time: '1:30 PM – 3:00 PM',
+          title: 'Koala Conservation Reserve',
+          category: 'wildlife',
+          desc: 'Stroll the elevated treetop boardwalks to spot wild koalas up close in natural bushland (open until 5:00 PM).',
+          tip: 'Consider a 3 Parks Pass on penguins.org.au if combining with Churchill Island & Penguin Parade.',
+          map: 'Koala Conservation Reserve Phillip Island',
+          done: false
+        },
+        {
+          id: 'd5-4',
+          time: '3:15 PM – 4:30 PM',
+          title: 'Churchill Island or Cape Woolamai (Optional)',
+          category: 'sightseeing',
+          desc: 'Visit Churchill Island Heritage Farm (last entry 4:00 PM) or enjoy dramatic coastal views at Cape Woolamai.',
+          tip: '',
+          map: 'Churchill Island Heritage Farm',
+          done: false
+        },
+        {
+          id: 'd5-5',
+          time: '5:00 PM – 6:15 PM',
+          title: 'Early Dinner in Cowes',
+          category: 'food',
+          desc: 'Eat early in town before heading out to the western tip of the island.',
+          tip: 'Recommended—dinner spots get busy and The Nobbies café is closed.',
+          map: 'Thompson Avenue Cowes',
+          done: false
+        },
+        {
+          id: 'd5-6',
+          time: '6:30 PM – 7:15 PM',
+          title: 'The Nobbies & Seal Rocks Boardwalks',
+          category: 'sightseeing',
+          desc: 'Walk the free coastal boardwalks for dramatic sunset cliff views and Seal Rocks lookout.',
+          tip: 'Note: The Nobbies Centre building and toilets are closed.',
+          map: 'The Nobbies Phillip Island',
+          done: false
+        },
+        {
+          id: 'd5-7',
+          time: '7:30 PM – 9:45 PM',
+          title: 'Phillip Island Penguin Parade',
+          category: 'wildlife',
+          desc: 'Arrive by 7:30 PM to get good seating before little penguins waddle ashore around 8:30–8:45 PM.',
+          tip: 'Pre-book tickets at penguins.org.au. Bring a warm windproof jacket—it gets chilly by the ocean!',
+          map: 'Phillip Island Penguin Parade',
+          done: false
+        },
+        {
+          id: 'd5-8',
+          time: '9:45 PM – 11:45 PM',
+          title: 'Drive Back to Melbourne',
+          category: 'drive',
+          desc: 'Allow ~2 hours with post-parade exit traffic back to The Marker Apartments.',
+          tip: 'Drive carefully and watch for wildlife on island roads after dark.',
+          map: 'The Marker Apartments Melbourne',
+          done: false
+        }
+      ],
+      dining: {
+        lunch: [
+          { name: "San Remo Fisherman's Co-Op", area: 'San Remo Pier (before bridge)', mustTry: 'Fresh-Caught Flake & Chips + Salt & Pepper Calamari', note: 'Straight off the trawlers; eat by the jetty at noon.', map: "San Remo Fisherman's Co-Op" },
+          { name: 'The Waterboy Cafe', area: 'Chapel St • Cowes', mustTry: 'Smashed Avo with Whipped Feta & Crispy Halloumi Bowl', note: 'Island favourite for specialty coffee and fresh coastal brunch.', map: 'The Waterboy Cafe Cowes' },
+          { name: 'Saltwater Phillip Island', area: 'Newhaven Pier', mustTry: 'Bass Strait Seafood Chowder & Grilled Snapper', note: '270-degree water views right across the San Remo bridge.', map: 'Saltwater Phillip Island Newhaven' }
+        ],
+        dinner: [
+          { name: 'Beach HQ', area: 'The Esplanade • Cowes', mustTry: 'Chargrilled Porterhouse & Crispy Skin Barramundi', note: 'Overlooks Cowes pier; ideal for a 5:00 PM early seating.', map: 'Beach HQ Cowes' },
+          { name: 'Rusty Water Brewery', area: 'Phillip Island Rd • Cowes', mustTry: 'Beer-Battered Fish & Chips + Slow-Cooked Pork Ribs', note: 'Local craft micro-brewery on the route out toward The Nobbies.', map: 'Rusty Water Brewery Phillip Island' },
+          { name: "Pino's Trattoria", area: 'Thompson Ave • Cowes', mustTry: 'Wood-Fired Capricciosa Pizza & Garlic Prawn Pasta', note: 'Fast, family-friendly Italian right on Cowes main strip.', map: "Pino's Trattoria Cowes" }
+        ]
+      }
+    },
+    {
+      id: 'day-6',
+      dayNum: 6,
+      dateShort: 'Dec 24',
+      weekday: 'Thu',
+      fullDate: 'Thursday, Dec 24, 2026 (Christmas Eve)',
+      title: 'Flexible Christmas Eve Day',
+      subtitle: 'Keep it relaxed or pick one of the ideas below to lock in your plan.',
+      driveSummary: 'Flexible / Optional',
+      items: [
+        {
+          id: 'd6-1',
+          time: 'Flexible',
+          title: 'Open Christmas Eve Slot (Pick an Option Above)',
+          category: 'sightseeing',
+          desc: 'Choose between Yarra Valley wineries (~1 hr drive), SEA LIFE Melbourne Aquarium, Luna Park (St Kilda), or relaxed CBD shopping.',
+          tip: 'Christmas Eve alert: Many shops, attractions, and restaurants close early—pre-book lunch or dinner if dining out.',
+          map: 'Melbourne CBD',
+          done: false
+        }
+      ],
+      dining: {
+        lunch: [
+          { name: 'TarraWarra Estate', area: 'Yarra Glen • Yarra Valley', mustTry: 'Estate Pinot Noir Flight & Wood-Roasted Duck Breast', note: 'Architectural hillside cellar door (~1 hr drive from CBD).', map: 'TarraWarra Estate Yarra Valley' },
+          { name: 'Hardware Société', area: 'Katherine Place • CBD', mustTry: 'Baked Eggs with Chorizo & Brioche French Toast', note: 'Signature Melbourne laneway brunch; arrive early on Dec 24.', map: 'Hardware Societe Katherine Place Melbourne' },
+          { name: 'Lune Croissanterie', area: 'Russell St • CBD', mustTry: 'Twice-Baked Almond Croissant & Kouign-Amann', note: 'World-famous laminated pastries; grab & go before shopping.', map: 'Lune Croissanterie Melbourne CBD' }
+        ],
+        dinner: [
+          { name: 'Rockpool Bar & Grill', area: 'Crown • Southbank', mustTry: 'Woodfired Dry-Aged Rib-Eye & Wagyu Fat Potatoes', note: 'Reliable Christmas Eve open hours inside Crown; book early.', map: 'Rockpool Bar & Grill Melbourne' },
+          { name: 'Spice Temple', area: 'Crown • Southbank', mustTry: 'Yu Xiang Fried Eggplant & Spicy Numbed Wontons', note: 'Moody, bold regional Chinese dining open over the holidays.', map: 'Spice Temple Melbourne' },
+          { name: 'Cumulus Inc.', area: 'Flinders Lane • CBD', mustTry: 'Slow-Roasted Lamb Shoulder & Tuna Tartare', note: 'Quintessential Flinders Lane dining room; check Dec 24 closing.', map: 'Cumulus Inc Melbourne' }
+        ]
+      }
+    },
+    {
+      id: 'day-7',
+      dayNum: 7,
+      dateShort: 'Dec 25',
+      weekday: 'Fri',
+      fullDate: 'Friday, Dec 25, 2026 (Christmas Day)',
+      title: 'Check-Out & Departure',
+      subtitle: 'Wrap up your Melbourne trip and return the rental car at MEL Airport.',
+      driveSummary: '~30 min airport drive',
+      items: [
+        {
+          id: 'd7-1',
+          time: 'Before 10:00 AM',
+          title: 'Check Out of The Marker Apartments',
+          category: 'stay',
+          desc: 'Pack up, double-check passports & chargers, and check out before 10:00 AM.',
+          tip: 'Refuel the rental car before returning (check fuel station hours on Christmas morning).',
+          map: 'The Marker Apartments Melbourne',
+          done: false
+        },
+        {
+          id: 'd7-2',
+          time: 'Morning',
+          title: 'Return Rental Car & Depart MEL Airport',
+          category: 'drive',
+          desc: 'Drive ~30 min to Melbourne Airport (MEL), drop off the rental car at T123 Car Park, and head to your departure terminal.',
+          tip: 'Safe travels home and Merry Christmas!',
+          map: 'Melbourne Airport MEL',
+          done: false
+        }
+      ],
+      dining: {
+        lunch: [
+          { name: 'Crown Riverwalk Cafés', area: 'Southbank (Open Christmas Day)', mustTry: 'Barista Flat White, Dim Sum & Woodfired Sandwiches', note: 'One of the few precincts guaranteed open on Christmas morning.', map: 'Crown Melbourne Southbank' },
+          { name: 'Brunetti Classico', area: 'Flinders Lane • CBD', mustTry: 'Artisanal Pistachio Cannoli & Traditional Panettone', note: 'Confirm holiday hours on Dec 24; ideal for a sweet farewell.', map: 'Brunetti Classico Flinders Lane' },
+          { name: 'QVM Day-Before Picnic Prep', area: 'The Marker Apartments (bought Dec 24)', mustTry: 'Fresh Croissants, Summer Stone Fruit & Cold Brew', note: 'Most Stanley St cafés close Dec 25—stock up the day before.', map: 'The Marker Apartments Melbourne' }
+        ],
+        dinner: [
+          { name: 'MoVida Aqui / Urban Providore', area: 'MEL Airport • Terminal 2', mustTry: 'Spanish Tapas Bocadillos & Jamón Ibérico Plate', note: 'Airside international terminal spot for a proper final meal.', map: 'Melbourne Airport Terminal 2' },
+          { name: 'Two Johns Taphouse', area: 'MEL Airport • Terminal 2/3', mustTry: 'Aussie Angus Beef Burger & Victorian Pale Ale', note: 'Relaxed pub-style dining open Christmas Day inside MEL.', map: 'Two Johns Taphouse Melbourne Airport' },
+          { name: 'Axil Coffee Roasters', area: 'MEL Airport • Terminal 2', mustTry: 'Melbourne Flat White & Warm Chicken Avocado Toastie', note: 'One last specialty Melbourne coffee before boarding.', map: 'Axil Coffee Roasters Melbourne Airport' }
+        ]
+      }
+    }
+  ],
+  checklist: [
+    { id: 'c1', text: 'Airport Car Rental (MEL T123 Car Park)', note: 'Day 1 pickup, Day 7 return', link: '', done: false },
+    { id: 'c2', text: 'Werribee Open Range Zoo Tickets', note: 'Day 3 • Pre-book online', link: 'https://www.zoo.org.au/werribee', done: false },
+    { id: 'c3', text: 'Puffing Billy Railway Tickets', note: 'Day 4 • Books out fast pre-Christmas', link: 'https://puffingbillyrailway.org.au', done: false },
+    { id: 'c4', text: 'Phillip Island Penguin Parade / 3 Parks Pass', note: 'Day 5 • General or upgraded viewing', link: 'https://www.penguins.org.au', done: false },
+    { id: 'c5', text: 'St Kilda Pier Little Penguins (Optional)', note: 'Day 2 • Free slot opens Tue 10 AM AEDT', link: 'https://www.penguins.org.au', done: false },
+    { id: 'c6', text: 'Christmas Eve Dining / Activity Booking', note: 'Day 6 • Early holiday closures', link: '', done: false }
+  ]
+};
+
+let canonicalData = structuredClone(EMBEDDED_DEFAULT);
+let state = loadLocalState();
+let pendingSharedPayload = null;
+let pendingRemotePayload = null;
+let toastTimer = null;
+
+function createStateFromCanonical(data) {
+  return {
+    baseVersion: data.version || 1,
+    selectedDay: 0,
+    viewMode: 'day',
+    days: structuredClone(data.days),
+    checklist: structuredClone(data.checklist)
+  };
+}
+
+function loadLocalState() {
+  try {
+    const rawV2 = localStorage.getItem(STORAGE_KEY);
+    if (rawV2) {
+      const parsed = JSON.parse(rawV2);
+      if (parsed && Array.isArray(parsed.days) && Array.isArray(parsed.checklist)) {
+        return parsed;
+      }
+    }
+    const rawV1 = localStorage.getItem(LEGACY_STORAGE_KEY);
+    if (rawV1) {
+      const parsedV1 = JSON.parse(rawV1);
+      if (parsedV1 && Array.isArray(parsedV1.days)) {
+        return {
+          baseVersion: 1,
+          selectedDay: parsedV1.selectedDay || 0,
+          viewMode: parsedV1.viewMode || 'day',
+          days: parsedV1.days,
+          checklist: parsedV1.checklist || structuredClone(EMBEDDED_DEFAULT.checklist)
+        };
+      }
+    }
+  } catch (err) {
+    console.warn('Could not parse local trip state, using default:', err);
+  }
+  return createStateFromCanonical(EMBEDDED_DEFAULT);
+}
+
+function saveState() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    const status = document.getElementById('save-status');
+    if (status) status.textContent = pendingSharedPayload ? 'Previewing shared link' : 'Saved locally';
+  } catch (err) {
+    console.warn('Failed to save itinerary:', err);
+  }
+}
+
+/* ==================== SANITIZATION & HELPERS ==================== */
+function escapeHtml(str) {
+  if (!str) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function sanitizeUrl(url) {
+  if (!url) return '';
+  try {
+    const parsed = new URL(url, window.location.href);
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.href;
+    }
+  } catch (_) {}
+  return '';
+}
+
+function getActiveMeta() {
+  return canonicalData.meta || EMBEDDED_DEFAULT.meta;
+}
+
+function getDay6Options() {
+  return canonicalData.day6Options || EMBEDDED_DEFAULT.day6Options;
+}
+
+/* ==================== VIEW TRANSITIONS ==================== */
+function withViewTransition(updateDomFn, focusId) {
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!document.startViewTransition || reduced) {
+    updateDomFn();
+    if (focusId) document.getElementById(focusId)?.focus({ preventScroll: true });
+    return;
+  }
+  const transition = document.startViewTransition(() => {
+    updateDomFn();
+  });
+  transition.finished.finally(() => {
+    if (focusId) document.getElementById(focusId)?.focus({ preventScroll: true });
+  });
+}
+
+/* ==================== TOP-LAYER DIALOG EXIT & FALLBACKS ==================== */
+let supportsDisplayTransition;
+function canTransitionDisplay() {
+  if (supportsDisplayTransition !== undefined) return supportsDisplayTransition;
+  if (!window.CSS?.supports?.('transition-behavior', 'allow-discrete') || !document.body) {
+    return false;
+  }
+  const probe = document.createElement('div');
+  probe.style.cssText = 'transition: display 1s allow-discrete !important; display: block;';
+  document.body.appendChild(probe);
+  getComputedStyle(probe).display;
+  probe.style.display = 'none';
+  supportsDisplayTransition = getComputedStyle(probe).display === 'block';
+  probe.remove();
+  return supportsDisplayTransition;
+}
+
+function supportsTopLayerExit() {
+  return Boolean(window.CSS?.supports?.('overlay', 'auto') && canTransitionDisplay());
+}
+
+async function closeTopLayer(dialog) {
+  if (!dialog || !dialog.open) return;
+  if (!supportsTopLayerExit()) {
+    dialog.setAttribute('data-closing', '');
+    const animations = dialog.getAnimations ? dialog.getAnimations({ subtree: true }) : [];
+    if (animations.length > 0) {
+      await Promise.race([
+        Promise.allSettled(animations.map((a) => a.finished)),
+        new Promise((r) => setTimeout(r, 400))
+      ]);
+    }
+    if (!dialog.hasAttribute('data-closing')) return;
+    dialog.removeAttribute('data-closing');
+  }
+  dialog.close();
+}
+
+function initDialogBehaviors() {
+  const dialogs = document.querySelectorAll('dialog');
+  const needsClosedByFallback = !('closedBy' in HTMLDialogElement.prototype);
+
+  for (const dialog of dialogs) {
+    dialog.addEventListener('cancel', (e) => {
+      e.preventDefault();
+      closeTopLayer(dialog);
+    });
+
+    dialog.addEventListener('close', () => {
+      dialog.returnValue = '';
+    });
+
+    if (needsClosedByFallback && dialog.getAttribute('closedby') === 'any') {
+      const isOutside = (e) => {
+        const r = dialog.getBoundingClientRect();
+        return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom;
+      };
+      let pressedOutside = false;
+      dialog.addEventListener('pointerdown', (e) => {
+        pressedOutside = isOutside(e);
+      });
+      dialog.addEventListener('pointerup', (e) => {
+        if (pressedOutside && isOutside(e)) closeTopLayer(dialog);
+      });
+    }
+  }
+
+  document.querySelectorAll('[data-close-dialog]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const target = document.getElementById(btn.dataset.closeDialog);
+      closeTopLayer(target);
+    });
+  });
+}
+
+/* ==================== ACCESSIBLE POPOVER TOAST ==================== */
+function showToast(msg) {
+  if (document.querySelector('dialog[open]')) return;
+
+  const toast = document.getElementById('toast-popover');
+  const msgEl = document.getElementById('toast-message');
+  const srEl = document.getElementById('sr-announcer');
+  if (!toast || !msgEl) return;
+
+  msgEl.textContent = msg;
+  if (typeof document.ariaNotify === 'function') {
+    document.ariaNotify(msg);
+  } else if (srEl) {
+    srEl.textContent = '';
+    requestAnimationFrame(() => {
+      srEl.textContent = msg;
+    });
+  }
+
+  if (typeof toast.showPopover === 'function') {
+    try {
+      if (!toast.matches(':popover-open')) toast.showPopover();
+    } catch (_) {}
+  } else {
+    toast.classList.add(':popover-open');
+  }
+
+  scheduleToastDismiss();
+}
+
+function scheduleToastDismiss() {
+  clearTimeout(toastTimer);
+  const toast = document.getElementById('toast-popover');
+  if (!toast) return;
+  toastTimer = setTimeout(() => {
+    if (toast.matches(':hover') || toast.contains(document.activeElement)) {
+      scheduleToastDismiss();
+      return;
+    }
+    hideToast();
+  }, 2600);
+}
+
+function hideToast() {
+  const toast = document.getElementById('toast-popover');
+  if (!toast) return;
+  if (typeof toast.hidePopover === 'function') {
+    try {
+      if (toast.matches(':popover-open')) toast.hidePopover();
+    } catch (_) {}
+  } else {
+    toast.classList.remove(':popover-open');
+  }
+}
+
+/* ==================== THEME SWITCHER ==================== */
+function getThemePreference() {
+  try {
+    const val = localStorage.getItem(THEME_STORAGE_KEY);
+    if (val === 'dark') return 'dark';
+  } catch (_) {}
+  return 'light';
+}
+
+function updateThemeButton() {
+  const mode = getThemePreference();
+  const iconEl = document.getElementById('theme-icon');
+  const btn = document.getElementById('btn-theme-toggle');
+  if (!iconEl || !btn) return;
+
+  const icons = {
+    light: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>',
+    dark: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>'
+  };
+
+  iconEl.innerHTML = icons[mode];
+  btn.title = mode === 'light' ? 'Warm Paper (click for Dark Ink)' : 'Dark Ink (click for Warm Paper)';
+  btn.setAttribute('aria-label', btn.title);
+}
+
+function cycleTheme() {
+  const next = getThemePreference() === 'light' ? 'dark' : 'light';
+  document.documentElement.dataset.theme = next;
+  try { localStorage.setItem(THEME_STORAGE_KEY, next); } catch (_) {}
+  updateThemeButton();
+  showToast(next === 'light' ? 'Switched to Warm Paper' : 'Switched to Dark Ink');
+}
+
+/* ==================== URL SHARE ENCODING / DECODING ==================== */
+function toBase64Url(bytes) {
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 1) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+}
+
+function fromBase64Url(str) {
+  const padded = str.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((str.length + 3) % 4);
+  const binary = atob(padded);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i += 1) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes;
+}
+
+async function encodeShareHash(payload) {
+  const json = JSON.stringify({
+    days: payload.days,
+    checklist: payload.checklist,
+    selectedDay: payload.selectedDay || 0
+  });
+  const bytes = new TextEncoder().encode(json);
+  if (typeof CompressionStream === 'function') {
+    const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream('gzip'));
+    const compressed = new Uint8Array(await new Response(stream).arrayBuffer());
+    return `#trip=gz.${toBase64Url(compressed)}`;
+  }
+  return `#trip=b64.${toBase64Url(bytes)}`;
+}
+
+async function decodeShareHash(hash) {
+  if (!hash || !hash.startsWith('#trip=')) return null;
+  const raw = hash.slice('#trip='.length);
+  let bytes;
+  if (raw.startsWith('gz.') && typeof DecompressionStream === 'function') {
+    const compressed = fromBase64Url(raw.slice(3));
+    const stream = new Blob([compressed]).stream().pipeThrough(new DecompressionStream('gzip'));
+    bytes = new Uint8Array(await new Response(stream).arrayBuffer());
+  } else if (raw.startsWith('b64.')) {
+    bytes = fromBase64Url(raw.slice(4));
+  } else {
+    return null;
+  }
+  const parsed = JSON.parse(new TextDecoder().decode(bytes));
+  if (!parsed || !Array.isArray(parsed.days) || !Array.isArray(parsed.checklist)) {
+    return null;
+  }
+  return {
+    baseVersion: state.baseVersion || 1,
+    selectedDay: Number.isInteger(parsed.selectedDay) ? parsed.selectedDay : 0,
+    viewMode: 'day',
+    days: parsed.days,
+    checklist: parsed.checklist
+  };
+}
+
+function showSyncBanner(mode, msg) {
+  const banner = document.getElementById('sync-banner');
+  const badge = document.getElementById('sync-banner-badge');
+  const text = document.getElementById('sync-banner-msg');
+  const acceptBtn = document.getElementById('btn-sync-accept');
+  const dismissBtn = document.getElementById('btn-sync-dismiss');
+  if (!banner || !badge || !text) return;
+
+  if (mode === 'shared') {
+    badge.textContent = 'Shared Trip';
+    text.textContent = msg || 'Previewing a shared Melbourne itinerary link.';
+    acceptBtn.textContent = 'Save to This Device';
+    dismissBtn.textContent = 'Keep My Local Copy';
+  } else {
+    badge.textContent = 'Update Ready';
+    text.textContent = msg || 'A newer default itinerary is available from GitHub.';
+    acceptBtn.textContent = 'Load Repo Update';
+    dismissBtn.textContent = 'Dismiss';
+  }
+  banner.hidden = false;
+}
+
+/* ==================== RENDERING ==================== */
+function renderAll() {
+  renderViewMode();
+  renderLogistics();
+  renderDayNavs();
+  renderActiveDay();
+  renderChecklist();
+  renderWeekBoard();
+}
+
+function renderViewMode() {
+  const isDay = state.viewMode !== 'week';
+  const dayContainer = document.getElementById('day-view-container');
+  const ribbonWrap = document.getElementById('day-ribbon-wrap');
+  const weekContainer = document.getElementById('week-view-container');
+
+  dayContainer.hidden = !isDay;
+  ribbonWrap.hidden = !isDay;
+  weekContainer.hidden = isDay;
+
+  document.getElementById('btn-view-day').setAttribute('aria-pressed', String(isDay));
+  document.getElementById('btn-view-week').setAttribute('aria-pressed', String(!isDay));
+}
+
+function renderLogistics() {
+  const meta = getActiveMeta();
+  const html = `
+    <div class="logistics-box">
+      <div class="logistics-box__head">
+        <span class="logistics-box__title">${escapeHtml(meta.accommodation.name)}</span>
+        <button type="button" class="text-btn" id="copy-hotel-btn">Copy</button>
+      </div>
+      <p class="logistics-box__text">${escapeHtml(meta.accommodation.address)}</p>
+      <p class="logistics-box__meta">${escapeHtml(meta.accommodation.hours)}</p>
+    </div>
+    <div class="logistics-box logistics-box--car">
+      <div class="logistics-box__head">
+        <span class="logistics-box__title">${escapeHtml(meta.carRental.name)}</span>
+      </div>
+      <p class="logistics-box__text">${escapeHtml(meta.carRental.location)}</p>
+      <p class="logistics-box__meta">${escapeHtml(meta.carRental.requirements)}</p>
+    </div>
+  `;
+
+  document.getElementById('logistics-stack').innerHTML = html;
+
+  document.getElementById('copy-hotel-btn')?.addEventListener('click', () => {
+    copyText(meta.accommodation.copyText, 'Hotel address copied!');
+  });
+}
+
+function renderDayNavs() {
+  const ribbon = document.getElementById('day-ribbon');
+
+  let totalItems = 0;
+  let doneItems = 0;
+  state.days.forEach((d) => {
+    totalItems += d.items.length;
+    doneItems += d.items.filter((i) => i.done).length;
+  });
+  document.getElementById('sidebar-progress-badge').textContent = `${doneItems}/${totalItems} stops done`;
+
+  ribbon.innerHTML = state.days.map((day, idx) => {
+    const active = idx === state.selectedDay;
+    const doneCount = day.items.filter((i) => i.done).length;
+    const allDone = day.items.length > 0 && doneCount === day.items.length;
+    return `
+      <button type="button" role="tab" class="ribbon-tab" data-day-idx="${idx}" aria-selected="${active}">
+        <span class="ribbon-tab__num">D${day.dayNum}</span>
+        <span class="ribbon-tab__copy">
+          <span class="ribbon-tab__date">${escapeHtml(day.weekday)} ${escapeHtml(day.dateShort)}</span>
+          <span class="ribbon-tab__meta ${allDone ? 'ribbon-tab__meta--done' : ''}">
+            ${allDone ? 'Done' : `${day.items.length} stops`}
+          </span>
+        </span>
+      </button>
+    `;
+  }).join('');
+
+  ribbon.querySelectorAll('[data-day-idx]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const idx = Number(btn.dataset.dayIdx);
+      selectDay(idx, false);
+    });
+  });
+
+  const activeTab = ribbon.querySelector('[aria-selected="true"]');
+  if (activeTab && typeof activeTab.scrollIntoView === 'function') {
+    activeTab.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+}
+
+function renderActiveDay() {
+  const day = state.days[state.selectedDay];
+  if (!day) return;
+
+  const doneCount = day.items.filter((i) => i.done).length;
+  const hero = document.getElementById('day-hero-card');
+  hero.innerHTML = `
+    <div class="day-hero__top">
+      <div>
+        <div class="day-hero__badges">
+          <span class="day-tag">Day ${day.dayNum}</span>
+          <span class="day-date-full">${escapeHtml(day.fullDate)}</span>
+          <span class="drive-pill">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/>
+            </svg>
+            ${escapeHtml(day.driveSummary)}
+          </span>
+        </div>
+        <h2 id="active-day-heading" class="day-hero__title" tabindex="-1">${escapeHtml(day.title)}</h2>
+        <p class="day-hero__sub">${escapeHtml(day.subtitle)}</p>
+      </div>
+      <div class="day-hero__nav-arrows">
+        ${state.selectedDay > 0 ? `
+          <button type="button" class="btn btn--icon" id="btn-prev-day" title="Previous day" aria-label="Previous day">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
+          </button>
+        ` : ''}
+        ${state.selectedDay < state.days.length - 1 ? `
+          <button type="button" class="btn btn--icon" id="btn-next-day" title="Next day" aria-label="Next day">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
+          </button>
+        ` : ''}
+      </div>
+    </div>
+    <div class="day-hero__foot">
+      <span class="mono-stat">${doneCount} of ${day.items.length} stops completed</span>
+      <button type="button" class="text-btn" id="btn-add-to-day">+ Add stop to Day ${day.dayNum}</button>
+    </div>
+  `;
+
+  document.getElementById('btn-prev-day')?.addEventListener('click', () => selectDay(state.selectedDay - 1));
+  document.getElementById('btn-next-day')?.addEventListener('click', () => selectDay(state.selectedDay + 1));
+  document.getElementById('btn-add-to-day')?.addEventListener('click', () => openActivityDialog(state.selectedDay));
+
+  // Day 6 Quick Picks
+  const day6Box = document.getElementById('day6-quick-picks');
+  if (state.selectedDay === 5) {
+    day6Box.hidden = false;
+    document.getElementById('day6-options-grid').innerHTML = getDay6Options().map((opt, idx) => `
+      <button type="button" class="pick-card" data-day6-idx="${idx}">
+        <div class="pick-card__head">
+          <span class="pick-card__title">${escapeHtml(opt.title)}</span>
+          <span class="pick-card__add">+ Add</span>
+        </div>
+        <p class="pick-card__desc">${escapeHtml(opt.desc)}</p>
+      </button>
+    `).join('');
+    document.querySelectorAll('[data-day6-idx]').forEach((btn) => {
+      btn.addEventListener('click', () => addDay6Option(Number(btn.dataset.day6Idx)));
+    });
+  } else {
+    day6Box.hidden = true;
+  }
+
+  // Timeline
+  const container = document.getElementById('timeline-container');
+  container.classList.toggle('timeline--spined', day.items.length > 1);
+
+  if (day.items.length === 0) {
+    container.innerHTML = `
+      <div class="empty-day">
+        <p class="day-hero__sub">No stops planned for Day ${day.dayNum} yet.</p>
+        <button type="button" class="btn btn--primary" id="btn-empty-add">+ Add First Stop</button>
+      </div>
+    `;
+    document.getElementById('btn-empty-add')?.addEventListener('click', () => openActivityDialog(state.selectedDay));
+    renderDining(day, state.selectedDay);
+    return;
+  }
+
+  container.innerHTML = day.items.map((item, idx) => {
+    const cat = CATEGORIES[item.category] || CATEGORIES.sightseeing;
+    const mapUrl = item.map
+      ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(item.map)}`
+      : '';
+    const checkId = `stop-chk-${item.id}`;
+    return `
+      <article class="stop-card ${item.done ? 'stop-card--done' : ''}">
+        <div class="stop-card__row">
+          <label class="stop-check-label" for="${escapeHtml(checkId)}" title="Mark stop complete">
+            <input id="${escapeHtml(checkId)}" type="checkbox" class="check-input" ${item.done ? 'checked' : ''} data-toggle-stop="${escapeHtml(item.id)}" aria-label="Mark ${escapeHtml(item.title)} complete" />
+          </label>
+          <div class="stop-card__content">
+            <div class="stop-card__meta">
+              <span class="time-chip">
+                <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+                </svg>
+                ${escapeHtml(item.time)}
+              </span>
+              <span class="cat-badge ${cat.cls}">
+                ${cat.icon}
+                ${cat.label}
+              </span>
+            </div>
+
+            <h3 class="stop-card__title">${escapeHtml(item.title)}</h3>
+            ${item.desc ? `<p class="stop-card__desc">${escapeHtml(item.desc)}</p>` : ''}
+
+            ${item.tip ? `
+              <div class="stop-tip">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                  <circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>
+                </svg>
+                <span>${escapeHtml(item.tip)}</span>
+              </div>
+            ` : ''}
+
+            <div class="stop-card__foot">
+              <div>
+                ${mapUrl ? `
+                  <a class="map-link" href="${escapeHtml(mapUrl)}" target="_blank" rel="noopener noreferrer">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                      <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>
+                    </svg>
+                    Open in Maps
+                  </a>
+                ` : ''}
+              </div>
+
+              <div class="stop-actions">
+                ${idx > 0 ? `
+                  <button type="button" class="icon-btn" data-move-up="${idx}" title="Move up" aria-label="Move ${escapeHtml(item.title)} up">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="18 15 12 9 6 15"/></svg>
+                  </button>
+                ` : ''}
+                ${idx < day.items.length - 1 ? `
+                  <button type="button" class="icon-btn" data-move-down="${idx}" title="Move down" aria-label="Move ${escapeHtml(item.title)} down">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+                  </button>
+                ` : ''}
+                <button type="button" class="icon-btn" data-edit-stop="${escapeHtml(item.id)}" title="Edit stop" aria-label="Edit ${escapeHtml(item.title)}">
+                  <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                </button>
+                <button type="button" class="icon-btn icon-btn--danger" data-delete-stop="${escapeHtml(item.id)}" title="Delete stop" aria-label="Delete ${escapeHtml(item.title)}">
+                  <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6m5 0V4a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v2"/></svg>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </article>
+    `;
+  }).join('');
+
+  container.querySelectorAll('[data-toggle-stop]').forEach((el) => {
+    el.addEventListener('change', () => toggleItemDone(state.selectedDay, el.dataset.toggleStop));
+  });
+  container.querySelectorAll('[data-move-up]').forEach((el) => {
+    el.addEventListener('click', () => moveItem(state.selectedDay, Number(el.dataset.moveUp), -1));
+  });
+  container.querySelectorAll('[data-move-down]').forEach((el) => {
+    el.addEventListener('click', () => moveItem(state.selectedDay, Number(el.dataset.moveDown), 1));
+  });
+  container.querySelectorAll('[data-edit-stop]').forEach((el) => {
+    el.addEventListener('click', () => openActivityDialog(state.selectedDay, el.dataset.editStop));
+  });
+  container.querySelectorAll('[data-delete-stop]').forEach((el) => {
+    el.addEventListener('click', () => deleteItem(state.selectedDay, el.dataset.deleteStop));
+  });
+
+  renderDining(day, state.selectedDay);
+}
+
+function getDiningForDay(day, dayIdx) {
+  if (day?.dining?.lunch && day?.dining?.dinner) return day.dining;
+  const canonicalDay = canonicalData.days?.[dayIdx] || EMBEDDED_DEFAULT.days?.[dayIdx];
+  return canonicalDay?.dining || { lunch: [], dinner: [] };
+}
+
+function renderDining(day, dayIdx) {
+  const section = document.getElementById('dining-section');
+  if (!section) return;
+  const dining = getDiningForDay(day, dayIdx);
+
+  const renderMealColumn = (mealKey, label, spots) => `
+    <div class="dining-meal-group">
+      <div class="dining-meal-label">${label}</div>
+      ${(spots || []).map((spot, idx) => {
+        const mapUrl = spot.map
+          ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(spot.map)}`
+          : '';
+        return `
+          <article class="dining-card">
+            <div class="dining-card__top">
+              <h4 class="dining-card__name">${escapeHtml(spot.name)}</h4>
+              <span class="dining-card__area">${escapeHtml(spot.area)}</span>
+            </div>
+            <div class="dining-must">
+              <strong>Must try</strong>
+              <span>${escapeHtml(spot.mustTry)}</span>
+            </div>
+            <p class="dining-card__note">${escapeHtml(spot.note)}</p>
+            <div class="dining-card__actions">
+              ${mapUrl ? `<a class="map-link" href="${escapeHtml(mapUrl)}" target="_blank" rel="noopener noreferrer">Maps &nearr;</a>` : '<span></span>'}
+              <button type="button" class="text-btn" data-add-dining="${mealKey}:${idx}">+ Add to Day ${day.dayNum}</button>
+            </div>
+          </article>
+        `;
+      }).join('')}
+    </div>
+  `;
+
+  section.innerHTML = `
+    <div class="dining-section__head">
+      <h3 id="dining-heading" class="dining-section__title">Nearby Restaurants &amp; Must-Try Dishes</h3>
+      <span class="dining-section__sub">3 lunch + 3 dinner picks along your Day ${day.dayNum} route</span>
+    </div>
+    <div class="dining-columns">
+      ${renderMealColumn('lunch', dayIdx === 6 ? 'Lunch / Morning (Dec 25)' : 'Lunch Nearby', dining.lunch)}
+      ${renderMealColumn('dinner', dayIdx === 6 ? 'Dinner / MEL Airport' : 'Dinner Nearby', dining.dinner)}
+    </div>
+  `;
+
+  section.querySelectorAll('[data-add-dining]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const [mealKey, idxStr] = btn.dataset.addDining.split(':');
+      addDiningToDay(dayIdx, mealKey, Number(idxStr));
+    });
+  });
+}
+
+function addDiningToDay(dayIdx, mealKey, spotIdx) {
+  const day = state.days[dayIdx];
+  const dining = getDiningForDay(day, dayIdx);
+  const spot = dining[mealKey]?.[spotIdx];
+  if (!day || !spot) return;
+
+  day.items.push({
+    id: `food-${Date.now()}`,
+    time: mealKey === 'lunch' ? 'Lunch' : 'Dinner',
+    title: `${spot.name} (${mealKey === 'lunch' ? 'Lunch' : 'Dinner'})`,
+    category: 'food',
+    desc: `${spot.area} — ${spot.note}`,
+    tip: `Must-try: ${spot.mustTry}`,
+    map: spot.map || spot.name,
+    done: false
+  });
+  saveState();
+  renderAll();
+  showToast(`Added ${spot.name} to Day ${day.dayNum}`);
+}
+
+function renderChecklist() {
+  const container = document.getElementById('checklist-items');
+  const total = state.checklist.length;
+  const done = state.checklist.filter((c) => c.done).length;
+  const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+
+  document.getElementById('checklist-count').textContent = `${done}/${total}`;
+  document.getElementById('checklist-progress-bar').style.width = `${pct}%`;
+
+  container.innerHTML = state.checklist.map((item) => {
+    const safeUrl = sanitizeUrl(item.link);
+    const chkId = `chk-item-${item.id}`;
+    return `
+      <div class="check-row ${item.done ? 'check-row--done' : ''}">
+        <label class="check-row__label" for="${escapeHtml(chkId)}">
+          <input id="${escapeHtml(chkId)}" type="checkbox" class="check-input check-input--square" ${item.done ? 'checked' : ''} data-toggle-check="${escapeHtml(item.id)}" />
+          <span>
+            <span class="check-row__text">${escapeHtml(item.text)}</span>
+            ${item.note ? `<span class="check-row__note">${escapeHtml(item.note)}</span>` : ''}
+          </span>
+        </label>
+        <div class="check-row__meta">
+          ${safeUrl ? `<a class="book-link" href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer">Book ↗</a>` : ''}
+          <button type="button" class="icon-btn icon-btn--danger" data-delete-check="${escapeHtml(item.id)}" title="Remove item" aria-label="Remove ${escapeHtml(item.text)}">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+      </div>
+    `;
+  }).join('');
+
+  container.querySelectorAll('[data-toggle-check]').forEach((el) => {
+    el.addEventListener('change', () => toggleChecklistItem(el.dataset.toggleCheck));
+  });
+  container.querySelectorAll('[data-delete-check]').forEach((el) => {
+    el.addEventListener('click', () => deleteChecklistItem(el.dataset.deleteCheck));
+  });
+}
+
+function renderWeekBoard() {
+  const grid = document.getElementById('week-board-grid');
+  grid.innerHTML = state.days.map((day, idx) => `
+    <button type="button" class="week-card" data-week-day="${idx}">
+      <div>
+        <div class="week-card__head">
+          <span class="day-tag">Day ${day.dayNum}</span>
+          <span class="mono-stat">${escapeHtml(day.weekday)}, ${escapeHtml(day.dateShort)}</span>
+        </div>
+        <h3 class="week-card__title">${escapeHtml(day.title)}</h3>
+        <ul class="week-card__list">
+          ${day.items.map((it) => `
+            <li class="week-card__item ${it.done ? 'week-card__item--done' : ''}">
+              <span class="week-dot ${it.done ? 'week-dot--done' : ''}" aria-hidden="true"></span>
+              <span><strong>${escapeHtml(it.time)}:</strong> ${escapeHtml(it.title)}</span>
+            </li>
+          `).join('')}
+        </ul>
+      </div>
+      <div class="week-card__foot">
+        <span>${escapeHtml(day.driveSummary)}</span>
+        <span>Open Day &rarr;</span>
+      </div>
+    </button>
+  `).join('');
+
+  grid.querySelectorAll('[data-week-day]').forEach((card) => {
+    card.addEventListener('click', () => selectDay(Number(card.dataset.weekDay), true));
+  });
+}
+
+/* ==================== STATE MUTATIONS ==================== */
+function setViewMode(mode) {
+  if (state.viewMode === mode) return;
+  const focusTarget = mode === 'week' ? 'week-view-heading' : 'active-day-heading';
+  withViewTransition(() => {
+    state.viewMode = mode;
+    saveState();
+    renderViewMode();
+  }, focusTarget);
+}
+
+function selectDay(index, switchToDayView = false) {
+  if (index < 0 || index >= state.days.length) return;
+  withViewTransition(() => {
+    state.selectedDay = index;
+    if (switchToDayView) state.viewMode = 'day';
+    saveState();
+    renderAll();
+  }, 'active-day-heading');
+}
+
+function toggleItemDone(dayIdx, itemId) {
+  const item = state.days[dayIdx]?.items.find((i) => i.id === itemId);
+  if (!item) return;
+  item.done = !item.done;
+  saveState();
+  renderAll();
+}
+
+function moveItem(dayIdx, itemIdx, direction) {
+  const items = state.days[dayIdx]?.items;
+  if (!items) return;
+  const targetIdx = itemIdx + direction;
+  if (targetIdx < 0 || targetIdx >= items.length) return;
+  [items[itemIdx], items[targetIdx]] = [items[targetIdx], items[itemIdx]];
+  saveState();
+  renderAll();
+}
+
+function deleteItem(dayIdx, itemId) {
+  const day = state.days[dayIdx];
+  if (!day) return;
+  day.items = day.items.filter((i) => i.id !== itemId);
+  saveState();
+  renderAll();
+  showToast('Activity removed');
+}
+
+function addDay6Option(optionIdx) {
+  const opt = getDay6Options()[optionIdx];
+  if (!opt) return;
+  const day6 = state.days[5];
+  day6.items = day6.items.filter((i) => i.id !== 'd6-1');
+  day6.items.push({
+    id: 'd6-' + Date.now(),
+    time: opt.time,
+    title: opt.title,
+    category: opt.category,
+    desc: opt.desc,
+    tip: opt.tip,
+    map: opt.map,
+    done: false
+  });
+  saveState();
+  renderAll();
+  showToast(`Added "${opt.title}" to Day 6`);
+}
+
+function toggleChecklistItem(id) {
+  const item = state.checklist.find((c) => c.id === id);
+  if (!item) return;
+  item.done = !item.done;
+  saveState();
+  renderChecklist();
+}
+
+function addChecklistItem(e) {
+  e.preventDefault();
+  const input = document.getElementById('new-checklist-input');
+  const val = input.value.trim();
+  if (!val) return;
+  state.checklist.push({
+    id: 'c-' + Date.now(),
+    text: val,
+    note: 'Custom item',
+    link: '',
+    done: false
+  });
+  input.value = '';
+  saveState();
+  renderChecklist();
+  showToast('Checklist item added');
+}
+
+function deleteChecklistItem(id) {
+  state.checklist = state.checklist.filter((c) => c.id !== id);
+  saveState();
+  renderChecklist();
+}
+
+/* ==================== ACTIVITY / SHARE / RESET DIALOGS ==================== */
+function openActivityDialog(dayIdx = state.selectedDay, itemId = null) {
+  const dialog = document.getElementById('activity-dialog');
+  const daySelect = document.getElementById('form-day-index');
+  daySelect.innerHTML = state.days
+    .map((d, idx) => `<option value="${idx}" ${idx === dayIdx ? 'selected' : ''}>Day ${d.dayNum} (${escapeHtml(d.weekday)}, ${escapeHtml(d.dateShort)})</option>`)
+    .join('');
+
+  if (itemId) {
+    const item = state.days[dayIdx]?.items.find((i) => i.id === itemId);
+    if (!item) return;
+    document.getElementById('activity-dialog-title').textContent = 'Edit Activity';
+    document.getElementById('form-item-id').value = item.id;
+    document.getElementById('form-category').value = item.category;
+    document.getElementById('form-time').value = item.time;
+    document.getElementById('form-title').value = item.title;
+    document.getElementById('form-desc').value = item.desc || '';
+    document.getElementById('form-tip').value = item.tip || '';
+    document.getElementById('form-map').value = item.map || '';
+    daySelect.dataset.originalDay = String(dayIdx);
+  } else {
+    document.getElementById('activity-dialog-title').textContent = 'Add Activity';
+    document.getElementById('form-item-id').value = '';
+    document.getElementById('activity-form').reset();
+    daySelect.value = String(dayIdx);
+    delete daySelect.dataset.originalDay;
+  }
+
+  dialog.showModal();
+  document.getElementById('form-time').focus();
+}
+
+async function saveActivity(e) {
+  e.preventDefault();
+  const dialog = document.getElementById('activity-dialog');
+  const itemId = document.getElementById('form-item-id').value;
+  const daySelect = document.getElementById('form-day-index');
+  const targetDayIdx = parseInt(daySelect.value, 10);
+
+  const newObj = {
+    id: itemId || 'item-' + Date.now(),
+    time: document.getElementById('form-time').value.trim(),
+    title: document.getElementById('form-title').value.trim(),
+    category: document.getElementById('form-category').value,
+    desc: document.getElementById('form-desc').value.trim(),
+    tip: document.getElementById('form-tip').value.trim(),
+    map: document.getElementById('form-map').value.trim(),
+    done: false
+  };
+
+  let msg = '';
+  if (itemId) {
+    const origDayIdx = parseInt(daySelect.dataset.originalDay, 10);
+    const origItem = state.days[origDayIdx]?.items.find((i) => i.id === itemId);
+    if (origItem) newObj.done = origItem.done;
+
+    if (origDayIdx === targetDayIdx) {
+      const idx = state.days[origDayIdx].items.findIndex((i) => i.id === itemId);
+      state.days[origDayIdx].items[idx] = newObj;
+    } else {
+      state.days[origDayIdx].items = state.days[origDayIdx].items.filter((i) => i.id !== itemId);
+      state.days[targetDayIdx].items.push(newObj);
+    }
+    msg = 'Activity updated';
+  } else {
+    state.days[targetDayIdx].items.push(newObj);
+    msg = `Activity added to Day ${targetDayIdx + 1}`;
+  }
+
+  state.selectedDay = targetDayIdx;
+  saveState();
+  await closeTopLayer(dialog);
+  renderAll();
+  showToast(msg);
+}
+
+/* ==================== CLIPBOARD, SHARE, EXPORT, IMPORT ==================== */
+async function copyText(text, successMsg = 'Copied to clipboard!') {
+  try {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(text);
+      showToast(successMsg);
+      return;
+    }
+  } catch (_) {}
+
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    ta.remove();
+    showToast(successMsg);
+  } catch (err) {
+    console.error('Copy failed:', err);
+    showToast('Could not copy text');
+  }
+}
+
+function copyItineraryMarkdown() {
+  let md = '# Melbourne Self-Drive Itinerary (Dec 19–25, 2026)\n\n';
+  state.days.forEach((day) => {
+    md += `## Day ${day.dayNum} — ${day.fullDate}: ${day.title}\n`;
+    day.items.forEach((item) => {
+      md += `- [${item.done ? 'x' : ' '}] **${item.time}:** ${item.title}${item.desc ? ' — ' + item.desc : ''}\n`;
+    });
+    md += '\n';
+  });
+  md += '## Pre-Booking Checklist\n';
+  state.checklist.forEach((c) => {
+    md += `- [${c.done ? 'x' : ' '}] ${c.text}${c.note ? ' (' + c.note + ')' : ''}\n`;
+  });
+  return copyText(md, 'Full Markdown itinerary copied!');
+}
+
+async function copyShareLink() {
+  const hash = await encodeShareHash(state);
+  const baseUrl = window.location.href.split('#')[0];
+  const fullUrl = `${baseUrl}${hash}`;
+  history.replaceState(null, '', hash);
+  await closeTopLayer(document.getElementById('share-dialog'));
+  await copyText(fullUrl, 'Shareable trip link copied!');
+}
+
+function exportJson() {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'melbourne-itinerary-2026.json';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+async function importJsonFile(file) {
+  if (!file) return;
+  try {
+    const text = await file.text();
+    const parsed = JSON.parse(text);
+    if (!parsed || !Array.isArray(parsed.days) || !Array.isArray(parsed.checklist)) {
+      throw new Error('Invalid itinerary JSON structure');
+    }
+    state = {
+      baseVersion: parsed.baseVersion || state.baseVersion || 1,
+      selectedDay: Number.isInteger(parsed.selectedDay) ? parsed.selectedDay : 0,
+      viewMode: parsed.viewMode === 'week' ? 'week' : 'day',
+      days: parsed.days,
+      checklist: parsed.checklist
+    };
+    saveState();
+    await closeTopLayer(document.getElementById('share-dialog'));
+    renderAll();
+    showToast('Imported itinerary from JSON');
+  } catch (err) {
+    console.error(err);
+    await closeTopLayer(document.getElementById('share-dialog'));
+    showToast('Invalid JSON itinerary file');
+  }
+}
+
+/* ==================== SCROLL FADE FALLBACK FOR DAY RIBBON ==================== */
+function initScrollFadeFallback() {
+  if (CSS.supports('animation-timeline', 'scroll()')) return;
+  const scroller = document.getElementById('day-ribbon');
+  if (!scroller) return;
+
+  const [start, end] = [document.createElement('div'), document.createElement('div')];
+  start.setAttribute('aria-hidden', 'true');
+  end.setAttribute('aria-hidden', 'true');
+  start.style.cssText = 'min-inline-size: 1px; min-block-size: 1px; flex: none;';
+  end.style.cssText = 'min-inline-size: 1px; min-block-size: 1px; flex: none;';
+  scroller.prepend(start);
+  scroller.append(end);
+
+  const observer = new IntersectionObserver(
+    (entries) => {
+      for (const { target, isIntersecting } of entries) {
+        scroller.classList.toggle(target === start ? 'more-start' : 'more-end', !isIntersecting);
+      }
+    },
+    { root: scroller, rootMargin: '1px' }
+  );
+  observer.observe(start);
+  observer.observe(end);
+}
+
+/* ==================== REMOTE CANONICAL SYNC ==================== */
+async function syncWithCanonicalJson() {
+  if (window.location.protocol === 'file:') return;
+  try {
+    const res = await fetch('./data/itinerary.json', { cache: 'no-cache' });
+    if (!res.ok) return;
+    const remote = await res.json();
+    if (!remote || !Array.isArray(remote.days)) return;
+    canonicalData = remote;
+
+    if (!pendingSharedPayload && remote.version > (state.baseVersion || 1)) {
+      pendingRemotePayload = createStateFromCanonical(remote);
+      showSyncBanner('remote', `Updated itinerary (v${remote.version}) is available from GitHub.`);
+    }
+    renderLogistics();
+  } catch (_) {}
+}
+
+/* ==================== INITIALIZATION ==================== */
+async function init() {
+  updateThemeButton();
+  initDialogBehaviors();
+
+  // Check for #trip= shared URL hash
+  if (window.location.hash.startsWith('#trip=')) {
+    try {
+      const decoded = await decodeShareHash(window.location.hash);
+      if (decoded) {
+        pendingSharedPayload = decoded;
+        state = decoded;
+        showSyncBanner('shared', 'Previewing a shared Melbourne itinerary link.');
+      }
+    } catch (err) {
+      console.warn('Invalid shared trip hash:', err);
+    }
+  }
+
+  renderAll();
+  initScrollFadeFallback();
+  syncWithCanonicalJson();
+
+  // Header & View Controls
+  document.getElementById('btn-view-day').addEventListener('click', () => setViewMode('day'));
+  document.getElementById('btn-view-week').addEventListener('click', () => setViewMode('week'));
+  document.getElementById('btn-back-day').addEventListener('click', () => setViewMode('day'));
+  document.getElementById('btn-theme-toggle').addEventListener('click', cycleTheme);
+  document.getElementById('btn-add-stop').addEventListener('click', () => openActivityDialog(state.selectedDay));
+  document.getElementById('btn-share-open').addEventListener('click', () => {
+    document.getElementById('share-dialog').showModal();
+  });
+  document.getElementById('btn-reset-open').addEventListener('click', () => {
+    document.getElementById('reset-dialog').showModal();
+  });
+
+  // Forms
+  document.getElementById('activity-form').addEventListener('submit', saveActivity);
+  document.getElementById('add-checklist-form').addEventListener('submit', addChecklistItem);
+
+  // Share actions
+  document.getElementById('btn-copy-share-link').addEventListener('click', copyShareLink);
+  document.getElementById('btn-copy-markdown').addEventListener('click', async () => {
+    await closeTopLayer(document.getElementById('share-dialog'));
+    copyItineraryMarkdown();
+  });
+  document.getElementById('btn-print-trip').addEventListener('click', async () => {
+    await closeTopLayer(document.getElementById('share-dialog'));
+    window.print();
+  });
+  document.getElementById('btn-export-json').addEventListener('click', async () => {
+    exportJson();
+    await closeTopLayer(document.getElementById('share-dialog'));
+    showToast('Exported JSON file');
+  });
+  document.getElementById('input-import-json').addEventListener('change', (e) => {
+    importJsonFile(e.target.files?.[0]);
+    e.target.value = '';
+  });
+
+  // Reset confirmation
+  document.getElementById('btn-confirm-reset').addEventListener('click', async () => {
+    state = createStateFromCanonical(canonicalData);
+    pendingSharedPayload = null;
+    if (window.location.hash.startsWith('#trip=')) {
+      history.replaceState(null, '', window.location.pathname + window.location.search);
+    }
+    saveState();
+    await closeTopLayer(document.getElementById('reset-dialog'));
+    renderAll();
+    showToast('Itinerary reset to default');
+  });
+
+  // Sync banner actions
+  document.getElementById('btn-sync-accept').addEventListener('click', () => {
+    if (pendingSharedPayload) {
+      state = pendingSharedPayload;
+      pendingSharedPayload = null;
+      history.replaceState(null, '', window.location.pathname + window.location.search);
+      saveState();
+      document.getElementById('sync-banner').hidden = true;
+      renderAll();
+      showToast('Shared trip saved to this device');
+    } else if (pendingRemotePayload) {
+      state = pendingRemotePayload;
+      pendingRemotePayload = null;
+      saveState();
+      document.getElementById('sync-banner').hidden = true;
+      renderAll();
+      showToast('Loaded latest GitHub itinerary');
+    }
+  });
+
+  document.getElementById('btn-sync-dismiss').addEventListener('click', () => {
+    if (pendingSharedPayload) {
+      pendingSharedPayload = null;
+      history.replaceState(null, '', window.location.pathname + window.location.search);
+      state = loadLocalState();
+      renderAll();
+      showToast('Restored your local itinerary');
+    }
+    pendingRemotePayload = null;
+    document.getElementById('sync-banner').hidden = true;
+  });
+
+  // Toast pause on hover/focus
+  const toast = document.getElementById('toast-popover');
+  toast.addEventListener('pointerenter', () => clearTimeout(toastTimer));
+  toast.addEventListener('pointerleave', scheduleToastDismiss);
+  toast.addEventListener('focusin', () => clearTimeout(toastTimer));
+  toast.addEventListener('focusout', scheduleToastDismiss);
+
+  // Keyboard shortcuts [ and ] to move between days
+  document.addEventListener('keydown', (e) => {
+    if (document.querySelector('dialog[open]')) return;
+    const tag = document.activeElement?.tagName;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    if (e.key === '[' && state.selectedDay > 0) selectDay(state.selectedDay - 1);
+    if (e.key === ']' && state.selectedDay < state.days.length - 1) selectDay(state.selectedDay + 1);
+  });
+}
+
+window.addEventListener('DOMContentLoaded', init);

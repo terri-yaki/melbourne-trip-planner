@@ -1,0 +1,362 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="color-scheme" content="light dark" />
+  <title>Melbourne Field Journal • Dec 19–25, 2026</title>
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+
+  <!-- Typography: Fraunces (upright editorial display) + Geist (body) + Geist Mono (timestamps) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Geist+Mono:wght@400;500;600&family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('melbourne_theme');
+        document.documentElement.dataset.theme = saved === 'dark' ? 'dark' : 'light';
+      } catch (_) {
+        document.documentElement.dataset.theme = 'light';
+      }
+    })();
+  </script>
+
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <a class="skip-link" href="#main-content">Skip to itinerary</a>
+
+  <!-- ==================== EDITORIAL MASTHEAD ==================== -->
+  <header class="masthead">
+    <div class="masthead__inner">
+      <div class="masthead__brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9" />
+            <polygon points="16 8 13.5 13.5 8 16 10.5 10.5 16 8" fill="currentColor" stroke="none" />
+          </svg>
+        </div>
+        <div class="brand-copy">
+          <div class="brand-copy__eyebrow">
+            <span class="mono-kicker">VICTORIA, AUSTRALIA &bull; DEC 19–25, 2026</span>
+            <span class="status-tag">7 Days / 6 Nights</span>
+          </div>
+          <h1 class="brand-title">Melbourne Field Journal</h1>
+        </div>
+      </div>
+
+      <div class="masthead__controls">
+        <div class="segmented" role="group" aria-label="View mode">
+          <button type="button" id="btn-view-day" class="segmented__btn" aria-pressed="true">
+            Day Folio
+          </button>
+          <button type="button" id="btn-view-week" class="segmented__btn" aria-pressed="false">
+            Week Board
+          </button>
+        </div>
+
+        <button type="button" id="btn-share-open" class="btn btn--secondary" aria-label="Share or export trip">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />
+            <polyline points="16 6 12 2 8 6" />
+            <line x1="12" y1="2" x2="12" y2="15" />
+          </svg>
+          <span class="btn__label">Share</span>
+        </button>
+
+        <button type="button" id="btn-theme-toggle" class="btn btn--icon" title="Switch Light Paper / Dark Ink" aria-label="Switch color theme">
+          <span id="theme-icon" aria-hidden="true"></span>
+        </button>
+
+        <button type="button" id="btn-add-stop" class="btn btn--primary">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="12" y1="5" x2="12" y2="19" />
+            <line x1="5" y1="12" x2="19" y2="12" />
+          </svg>
+          <span>Add Stop</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Full-Width 7-Day Almanac Index Ribbon -->
+    <div id="day-ribbon-wrap" class="day-ribbon-wrap">
+      <div class="day-ribbon-shell">
+        <div id="day-ribbon" class="day-ribbon scroller" role="tablist" aria-label="Trip days"></div>
+        <div class="ribbon-summary">
+          <span id="sidebar-progress-badge" class="mono-stat">0/0 stops done</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== SHARED LINK / SYNC BANNER ==================== -->
+  <div id="sync-banner" class="sync-banner" hidden>
+    <div class="sync-banner__inner">
+      <div class="sync-banner__text">
+        <span class="sync-banner__badge" id="sync-banner-badge">Shared Trip</span>
+        <p id="sync-banner-msg">Viewing a shared Melbourne itinerary.</p>
+      </div>
+      <div class="sync-banner__actions">
+        <button type="button" id="btn-sync-accept" class="btn btn--primary btn--sm">Save to This Device</button>
+        <button type="button" id="btn-sync-dismiss" class="btn btn--secondary btn--sm">Keep Local Copy</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MAIN FOLIO ==================== -->
+  <main id="main-content" class="shell">
+    <!-- DAY FOLIO VIEW: Spacious 2-Column Editorial Layout -->
+    <div id="day-view-container" class="folio-grid">
+      <!-- PRIMARY COLUMN: Active Day Header + Quick Picks + Route Ledger -->
+      <section class="folio-main" aria-label="Daily schedule">
+        <article id="day-hero-card" class="day-hero"></article>
+
+        <!-- Day 6 Christmas Eve Quick-Picks -->
+        <section id="day6-quick-picks" class="quick-picks" hidden aria-labelledby="day6-picks-heading">
+          <div class="quick-picks__head">
+            <div>
+              <h3 id="day6-picks-heading" class="quick-picks__title">Christmas Eve Ideas</h3>
+              <p class="quick-picks__sub">Tap any stamp below to slot it directly into Day 6.</p>
+            </div>
+          </div>
+          <div id="day6-options-grid" class="quick-picks__grid"></div>
+        </section>
+
+        <!-- Vertical Route Ledger -->
+        <div id="timeline-container" class="timeline"></div>
+
+        <!-- Nearby Lunch & Dinner Recommendations -->
+        <section id="dining-section" class="dining-section" aria-labelledby="dining-heading"></section>
+      </section>
+
+      <!-- MARGIN LEDGER: Checklist + Key Logistics -->
+      <aside class="folio-aside" aria-label="Checklist and trip logistics">
+        <section class="paper-card checklist-panel">
+          <div class="paper-card__head">
+            <h2 class="paper-card__title">
+              <svg class="icon icon--eucalyptus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+                <polyline points="22 4 12 14.01 9 11.01" />
+              </svg>
+              Pre-Booking Checklist
+            </h2>
+            <span id="checklist-count" class="count-pill">0/6</span>
+          </div>
+
+          <div class="progress-track" aria-hidden="true">
+            <div id="checklist-progress-bar" class="progress-fill" style="width: 0%"></div>
+          </div>
+
+          <div id="checklist-items" class="checklist-list"></div>
+
+          <form id="add-checklist-form" class="checklist-form">
+            <label for="new-checklist-input" class="sr-only">Add booking or packing item</label>
+            <input id="new-checklist-input" type="text" placeholder="Add booking or packing item..." autocomplete="off" />
+            <button type="submit" class="btn btn--secondary btn--sm">Add</button>
+          </form>
+        </section>
+
+        <section class="paper-card">
+          <div class="paper-card__head">
+            <h2 class="paper-card__eyebrow">Base Camp &amp; Wheels</h2>
+          </div>
+          <div id="logistics-stack" class="logistics-stack"></div>
+        </section>
+
+        <div class="utility-row">
+          <span id="save-status" class="utility-row__status">Saved locally</span>
+          <button type="button" id="btn-reset-open" class="text-btn text-btn--danger">Reset Default Plan</button>
+        </div>
+      </aside>
+    </div>
+
+    <!-- WEEK BOARD VIEW -->
+    <section id="week-view-container" class="week-view" hidden aria-labelledby="week-view-heading">
+      <div class="week-view__head">
+        <div>
+          <h2 id="week-view-heading" class="week-view__title" tabindex="-1">7-Day Trip Overview</h2>
+          <p class="week-view__sub">Select any day sheet to view its full schedule and driving notes.</p>
+        </div>
+        <button type="button" id="btn-back-day" class="btn btn--secondary">Back to Day Folio</button>
+      </div>
+      <div id="week-board-grid" class="week-grid"></div>
+    </section>
+  </main>
+
+  <!-- ==================== NATIVE MODALS (<dialog>) ==================== -->
+  <dialog id="activity-dialog" aria-labelledby="activity-dialog-title" closedby="any">
+    <div class="dialog-shell">
+      <div class="dialog-head">
+        <h1 id="activity-dialog-title" class="dialog-title">Add Activity</h1>
+        <button type="button" class="btn btn--icon dialog-close" data-close-dialog="activity-dialog" aria-label="Close dialog">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+
+      <form id="activity-form" class="dialog-body">
+        <input type="hidden" id="form-item-id" />
+        <div class="field-row">
+          <div class="field">
+            <label for="form-day-index">Day</label>
+            <select id="form-day-index"></select>
+          </div>
+          <div class="field">
+            <label for="form-category">Category</label>
+            <select id="form-category">
+              <option value="sightseeing">Sightseeing</option>
+              <option value="wildlife">Wildlife &amp; Nature</option>
+              <option value="drive">Drive &amp; Transit</option>
+              <option value="food">Food &amp; Dining</option>
+              <option value="market">Market &amp; Shop</option>
+              <option value="stay">Hotel &amp; Logistics</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="form-time">Time Slot</label>
+          <input id="form-time" type="text" required autofocus placeholder="e.g., 10:00 AM – 11:30 AM" />
+        </div>
+
+        <div class="field">
+          <label for="form-title">Activity Title</label>
+          <input id="form-title" type="text" required placeholder="e.g., Brunch at Hardware Société" />
+        </div>
+
+        <div class="field">
+          <label for="form-desc">Details / Notes</label>
+          <textarea id="form-desc" rows="2" placeholder="Opening hours, directions, or reminders..."></textarea>
+        </div>
+
+        <div class="field">
+          <label for="form-tip">Field Note / Tip (Optional)</label>
+          <input id="form-tip" type="text" placeholder="e.g., Pre-book online or bring a jacket" />
+        </div>
+
+        <div class="field">
+          <label for="form-map">Google Maps Location (Optional)</label>
+          <input id="form-map" type="text" placeholder="e.g., Queen Victoria Market Melbourne" />
+        </div>
+
+        <div class="dialog-foot">
+          <button type="button" class="btn btn--secondary" data-close-dialog="activity-dialog">Cancel</button>
+          <button type="submit" class="btn btn--primary">Save Activity</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
+
+  <dialog id="share-dialog" aria-labelledby="share-dialog-title" closedby="any">
+    <div class="dialog-shell">
+      <div class="dialog-head">
+        <h1 id="share-dialog-title" class="dialog-title">Share &amp; Export Trip</h1>
+        <button type="button" class="btn btn--icon dialog-close" data-close-dialog="share-dialog" aria-label="Close dialog">
+          <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="dialog-body share-body">
+        <p class="share-intro">
+          Everyone visiting the live page gets the baseline itinerary from GitHub. Copy a Shareable Link after editing to send your exact stops and checkmarks to travel companions.
+        </p>
+
+        <div class="share-actions">
+          <button type="button" id="btn-copy-share-link" class="share-card" autofocus>
+            <div class="share-card__icon">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+                <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+              </svg>
+            </div>
+            <div>
+              <strong>Copy Shareable Link</strong>
+              <span>Encodes your custom edits &amp; checkmarks into the URL</span>
+            </div>
+          </button>
+
+          <button type="button" id="btn-copy-markdown" class="share-card">
+            <div class="share-card__icon">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+              </svg>
+            </div>
+            <div>
+              <strong>Copy Markdown Summary</strong>
+              <span>Paste cleanly into Notes, WhatsApp, or Notion</span>
+            </div>
+          </button>
+
+          <button type="button" id="btn-print-trip" class="share-card">
+            <div class="share-card__icon">
+              <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                <polyline points="6 9 6 2 18 2 18 9" />
+                <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+                <rect x="6" y="14" width="12" height="8" />
+              </svg>
+            </div>
+            <div>
+              <strong>Print / Save PDF Field Sheet</strong>
+              <span>Clean printable itinerary with logistics &amp; checklist</span>
+            </div>
+          </button>
+
+          <div class="share-split">
+            <button type="button" id="btn-export-json" class="btn btn--secondary">Export JSON</button>
+            <label class="btn btn--secondary file-label">
+              Import JSON
+              <input id="input-import-json" type="file" accept="application/json,.json" class="sr-only" />
+            </label>
+          </div>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="reset-dialog" aria-labelledby="reset-dialog-title" closedby="any">
+    <div class="dialog-shell dialog-shell--sm">
+      <div class="dialog-head">
+        <h1 id="reset-dialog-title" class="dialog-title">Reset to Default Itinerary?</h1>
+      </div>
+      <div class="dialog-body">
+        <p class="share-intro">
+          This restores the default 7-day Melbourne schedule and checklist, clearing custom edits saved in this browser.
+        </p>
+        <div class="dialog-foot">
+          <button type="button" class="btn btn--secondary" data-close-dialog="reset-dialog" autofocus>Cancel</button>
+          <button type="button" id="btn-confirm-reset" class="btn btn--danger">Yes, Reset</button>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- ==================== ACCESSIBLE POPOVER TOAST REGION ==================== -->
+  <div class="toast-region" role="region" aria-label="Notifications">
+    <div id="toast-popover" popover="manual" class="toast">
+      <svg class="toast__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <polyline points="20 6 9 17 4 12" />
+      </svg>
+      <span id="toast-message" class="toast__msg">Saved</span>
+      <button type="button" id="toast-close-btn" class="toast__close" popovertarget="toast-popover" popovertargetaction="hide" aria-label="Dismiss notification">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <line x1="18" y1="6" x2="6" y2="18" />
+          <line x1="6" y1="6" x2="18" y2="18" />
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <p class="sr-only">Notifications</p>
+  <div id="sr-announcer" aria-live="polite" class="sr-only"></div>
+
+  <script src="./app.js" defer></script>
+</body>
+</html>
