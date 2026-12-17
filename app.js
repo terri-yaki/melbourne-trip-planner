@@ -586,14 +586,141 @@ const COORD_LOOKUP = {
 
 let dayMapInstance = null;
 let dayMapLayer = null;
+let dayRouteLayer = null;
 let weekMapInstance = null;
 let weekMapLayer = null;
+let weekRouteLayer = null;
+let dayRouteRequestId = 0;
+let weekRouteRequestId = 0;
 let stopMarkersById = new Map();
 let diningMarkersByKey = new Map();
 let showFoodPins = false;
 let mapCollapsed = (() => {
   try { return localStorage.getItem('melbourne_map_collapsed') === '1'; } catch (_) { return false; }
 })();
+
+const routeCache = new Map();
+
+function formatDriveDuration(totalMinutes) {
+  const mins = Math.max(1, Math.round(totalMinutes));
+  if (mins < 60) return `${mins} min`;
+  const h = Math.floor(mins / 60);
+  const m = mins % 60;
+  return m === 0 ? `${h}h` : `${h}h ${m}m`;
+}
+
+function getHomeCoords() {
+  const home = getActiveMeta().accommodation;
+  return {
+    lat: home.lat ?? -37.8091,
+    lng: home.lng ?? 144.9502,
+    name: home.name || 'The Marker Apartments'
+  };
+}
+
+function isNearPoint(a, b) {
+  return Math.abs(a.lat - b.lat) < 0.006 && Math.abs(a.lng - b.lng) < 0.006;
+}
+
+function getDayRouteWaypoints(day, dayIdx) {
+  const home = getHomeCoords();
+  const airport = { lat: -37.6690, lng: 144.8410 };
+  const mappedStops = day.items
+    .map((item, idx) => ({ item, idx, coords: resolveStopCoords(item, dayIdx) }))
+    .filter((entry) => entry.coords !== null);
+
+  const rawPoints = [];
+  if (mappedStops.length > 0) {
+    const first = mappedStops[0].coords;
+    if (!isNearPoint(first, home) && !isNearPoint(first, airport)) {
+      rawPoints.push({ lat: home.lat, lng: home.lng, stopId: null });
+    }
+  }
+  mappedStops.forEach(({ item, coords }) => {
+    rawPoints.push({ lat: coords.lat, lng: coords.lng, stopId: item.id });
+  });
+
+  // Deduplicate consecutive identical coordinates while tracking stopId->leg mapping
+  const waypoints = [];
+  const legStopTargets = [];
+  rawPoints.forEach((pt) => {
+    const prev = waypoints[waypoints.length - 1];
+    if (prev && Math.abs(prev.lat - pt.lat) < 0.0002 && Math.abs(prev.lng - pt.lng) < 0.0002) {
+      if (pt.stopId) legStopTargets[legStopTargets.length - 1] = pt.stopId;
+      return;
+    }
+    waypoints.push({ lat: pt.lat, lng: pt.lng });
+    legStopTargets.push(pt.stopId);
+  });
+
+  return { mappedStops, waypoints, legStopTargets };
+}
+
+async function fetchDrivingRoute(waypoints) {
+  if (!waypoints || waypoints.length < 2) return null;
+  const key = waypoints.map((p) => `${p.lat.toFixed(4)},${p.lng.toFixed(4)}`).join(';');
+  if (routeCache.has(key)) return routeCache.get(key);
+
+  try {
+    const cachedRaw = sessionStorage.getItem(`osrm_${key}`);
+    if (cachedRaw) {
+      const parsed = JSON.parse(cachedRaw);
+      routeCache.set(key, parsed);
+      return parsed;
+    }
+  } catch (_) {}
+
+  const coordStr = waypoints.map((p) => `${p.lng},${p.lat}`).join(';');
+  const url = `https://router.project-osrm.org/route/v1/driving/${coordStr}?overview=full&geometries=geojson`;
+  const res = await fetch(url);
+  if (!res.ok) return null;
+  const data = await res.json();
+  const route = data?.routes?.[0];
+  if (!route?.geometry?.coordinates?.length) return null;
+
+  const result = {
+    coords: route.geometry.coordinates.map(([lng, lat]) => [lat, lng]),
+    distanceKm: Math.round((route.distance / 1000) * 10) / 10,
+    durationMin: Math.round(route.duration / 60),
+    legs: (route.legs || []).map((leg) => ({
+      distanceKm: Math.round((leg.distance / 1000) * 10) / 10,
+      durationMin: Math.round(leg.duration / 60)
+    }))
+  };
+
+  routeCache.set(key, result);
+  try {
+    sessionStorage.setItem(`osrm_${key}`, JSON.stringify(result));
+  } catch (_) {}
+  return result;
+}
+
+function drawRoadPolyline(layerGroup, latLngs, color, isPreview = false) {
+  if (!latLngs || latLngs.length < 2) return;
+  if (isPreview) {
+    window.L.polyline(latLngs, {
+      color,
+      weight: 3,
+      opacity: 0.55,
+      dashArray: '6 8'
+    }).addTo(layerGroup);
+    return;
+  }
+  window.L.polyline(latLngs, {
+    color: '#faf6ee',
+    weight: 7,
+    opacity: 0.85,
+    lineCap: 'round',
+    lineJoin: 'round'
+  }).addTo(layerGroup);
+  window.L.polyline(latLngs, {
+    color,
+    weight: 4,
+    opacity: 0.92,
+    lineCap: 'round',
+    lineJoin: 'round'
+  }).addTo(layerGroup);
+}
 
 function resolveStopCoords(item, dayIdx) {
   if (item && Number.isFinite(item.lat) && Number.isFinite(item.lng)) {
@@ -624,13 +751,10 @@ function resolveDiningCoords(spot, dayIdx, mealKey, spotIdx) {
 }
 
 function buildGoogleRouteUrl(day, dayIdx) {
-  const pts = day.items
-    .map((item) => {
-      const c = resolveStopCoords(item, dayIdx);
-      if (c) return `${c.lat},${c.lng}`;
-      return item.map || '';
-    })
-    .filter(Boolean);
+  const { waypoints } = getDayRouteWaypoints(day, dayIdx);
+  const pts = waypoints.length > 0
+    ? waypoints.map((w) => `${w.lat},${w.lng}`)
+    : day.items.map((item) => item.map || '').filter(Boolean);
 
   if (pts.length === 0) {
     return 'https://www.google.com/maps/search/?api=1&query=Melbourne+VIC';
@@ -640,8 +764,8 @@ function buildGoogleRouteUrl(day, dayIdx) {
   }
   const origin = encodeURIComponent(pts[0]);
   const destination = encodeURIComponent(pts[pts.length - 1]);
-  const waypoints = pts.slice(1, -1).map((p) => encodeURIComponent(p)).join('|');
-  return `https://www.google.com/maps/dir/?api=1&origin=${origin}&destination=${destination}${waypoints ? `&waypoints=${waypoints}` : ''}&travelmode=driving`;
+  const via = pts.slice(1, -1).map((p) => encodeURIComponent(p)).join('|');
+  return `https://www.google.com/maps/dir/?api=1&origin=${origin}&destination=${destination}${via ? `&waypoints=${via}` : ''}&travelmode=driving`;
 }
 
 function ensureLeafletMap(containerId, existingMap) {
@@ -700,9 +824,7 @@ function renderDayMap() {
     toggleMapBtn.textContent = mapCollapsed ? 'Show Map' : 'Hide Map';
   }
 
-  const mappedStops = day.items
-    .map((item, idx) => ({ item, idx, coords: resolveStopCoords(item, dayIdx) }))
-    .filter((entry) => entry.coords !== null);
+  const { mappedStops, waypoints, legStopTargets } = getDayRouteWaypoints(day, dayIdx);
 
   if (countEl) {
     countEl.textContent = `${mappedStops.length} mapped ${mappedStops.length === 1 ? 'stop' : 'stops'}`;
@@ -713,9 +835,13 @@ function renderDayMap() {
   dayMapInstance = ensureLeafletMap('day-map', dayMapInstance);
   if (!dayMapInstance) return;
 
+  if (!dayRouteLayer) {
+    dayRouteLayer = window.L.layerGroup().addTo(dayMapInstance);
+  }
   if (!dayMapLayer) {
     dayMapLayer = window.L.layerGroup().addTo(dayMapInstance);
   }
+  dayRouteLayer.clearLayers();
   dayMapLayer.clearLayers();
   stopMarkersById.clear();
   diningMarkersByKey.clear();
@@ -740,13 +866,30 @@ function renderDayMap() {
   `);
   boundsPts.push([homeLat, homeLng]);
 
-  // Polyline connecting day stops
-  if (mappedStops.length > 1) {
-    window.L.polyline(
-      mappedStops.map((s) => [s.coords.lat, s.coords.lng]),
-      { color: '#b54826', weight: 3, opacity: 0.75, dashArray: '6 8' }
-    ).addTo(dayMapLayer);
+  // Draw dashed preview immediately while road geometry loads
+  if (waypoints.length > 1) {
+    drawRoadPolyline(
+      dayRouteLayer,
+      waypoints.map((w) => [w.lat, w.lng]),
+      '#b54826',
+      true
+    );
   }
+
+  const buildStopPopupHtml = (item, idx, coords, legInfo = null) => {
+    const mapUrl = item.map
+      ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(item.map)}`
+      : `https://www.google.com/maps/search/?api=1&query=${coords.lat},${coords.lng}`;
+    return `
+      <div class="map-popup__kicker">STOP ${idx + 1} &bull; ${escapeHtml(item.time)}</div>
+      <div class="map-popup__title">${escapeHtml(item.title)}</div>
+      ${legInfo ? `<div class="map-popup__leg">Drive leg: ${legInfo.distanceKm} km &bull; ${formatDriveDuration(legInfo.durationMin)}</div>` : ''}
+      ${item.desc ? `<div class="map-popup__note">${escapeHtml(item.desc)}</div>` : ''}
+      <div class="map-popup__actions">
+        <a class="map-link" href="${escapeHtml(mapUrl)}" target="_blank" rel="noopener noreferrer">Open in Maps &nearr;</a>
+      </div>
+    `;
+  };
 
   // Stop markers
   mappedStops.forEach(({ item, idx, coords }) => {
@@ -755,18 +898,7 @@ function renderDayMap() {
       zIndexOffset: 100
     }).addTo(dayMapLayer);
 
-    const mapUrl = item.map
-      ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(item.map)}`
-      : `https://www.google.com/maps/search/?api=1&query=${coords.lat},${coords.lng}`;
-
-    marker.bindPopup(`
-      <div class="map-popup__kicker">STOP ${idx + 1} &bull; ${escapeHtml(item.time)}</div>
-      <div class="map-popup__title">${escapeHtml(item.title)}</div>
-      ${item.desc ? `<div class="map-popup__note">${escapeHtml(item.desc)}</div>` : ''}
-      <div class="map-popup__actions">
-        <a class="map-link" href="${escapeHtml(mapUrl)}" target="_blank" rel="noopener noreferrer">Open in Maps &nearr;</a>
-      </div>
-    `);
+    marker.bindPopup(buildStopPopupHtml(item, idx, coords));
     stopMarkersById.set(item.id, marker);
     boundsPts.push([coords.lat, coords.lng]);
   });
@@ -812,31 +944,72 @@ function renderDayMap() {
   } else if (boundsPts.length > 1) {
     dayMapInstance.fitBounds(boundsPts, { padding: [36, 36], maxZoom: 14 });
   }
+
+  // Fetch & render real road-following driving route
+  if (waypoints.length > 1) {
+    const reqId = ++dayRouteRequestId;
+    if (countEl) {
+      countEl.textContent = `${mappedStops.length} stops • loading road route...`;
+    }
+    fetchDrivingRoute(waypoints)
+      .then((route) => {
+        if (!route || reqId !== dayRouteRequestId || state.selectedDay !== dayIdx || mapCollapsed) return;
+        dayRouteLayer.clearLayers();
+        drawRoadPolyline(dayRouteLayer, route.coords, '#b54826', false);
+
+        if (countEl) {
+          countEl.textContent = `${mappedStops.length} stops • ${route.distanceKm} km • ${formatDriveDuration(route.durationMin)} drive`;
+        }
+
+        // Attach per-leg distance & drive time to each stop marker popup
+        route.legs.forEach((leg, legIdx) => {
+          const targetStopId = legStopTargets[legIdx + 1];
+          if (!targetStopId) return;
+          const entry = mappedStops.find((s) => s.item.id === targetStopId);
+          const marker = stopMarkersById.get(targetStopId);
+          if (entry && marker) {
+            marker.setPopupContent(buildStopPopupHtml(entry.item, entry.idx, entry.coords, leg));
+          }
+        });
+      })
+      .catch(() => {
+        if (reqId === dayRouteRequestId && countEl) {
+          countEl.textContent = `${mappedStops.length} mapped stops`;
+        }
+      });
+  }
 }
 
 function renderWeekMap() {
   weekMapInstance = ensureLeafletMap('week-map', weekMapInstance);
   if (!weekMapInstance) return;
+  if (!weekRouteLayer) {
+    weekRouteLayer = window.L.layerGroup().addTo(weekMapInstance);
+  }
   if (!weekMapLayer) {
     weekMapLayer = window.L.layerGroup().addTo(weekMapInstance);
   }
+  weekRouteLayer.clearLayers();
   weekMapLayer.clearLayers();
 
   const dayColors = ['#b54826', '#2d6a4f', '#3b5998', '#8b5e34', '#9e2a2b', '#6d597a', '#355070'];
   const boundsPts = [];
+  const previewLines = new Map();
+  const routeJobs = [];
 
   state.days.forEach((day, dayIdx) => {
     const color = dayColors[dayIdx % dayColors.length];
-    const pts = [];
-    day.items.forEach((item) => {
-      const c = resolveStopCoords(item, dayIdx);
-      if (!c) return;
-      pts.push([c.lat, c.lng]);
-      boundsPts.push([c.lat, c.lng]);
-    });
+    const { mappedStops, waypoints } = getDayRouteWaypoints(day, dayIdx);
+    const pts = mappedStops.map((s) => [s.coords.lat, s.coords.lng]);
+    pts.forEach((p) => boundsPts.push(p));
 
-    if (pts.length > 1) {
-      window.L.polyline(pts, { color, weight: 2.5, opacity: 0.7 }).addTo(weekMapLayer);
+    if (waypoints.length > 1) {
+      const preview = window.L.polyline(
+        waypoints.map((w) => [w.lat, w.lng]),
+        { color, weight: 2.5, opacity: 0.45, dashArray: '4 6' }
+      ).addTo(weekRouteLayer);
+      previewLines.set(dayIdx, preview);
+      routeJobs.push({ dayIdx, color, waypoints });
     }
 
     if (pts.length > 0) {
@@ -870,6 +1043,24 @@ function renderWeekMap() {
   if (boundsPts.length > 0) {
     weekMapInstance.fitBounds(boundsPts, { padding: [36, 36], maxZoom: 12 });
   }
+
+  const reqId = ++weekRouteRequestId;
+  routeJobs.forEach(({ dayIdx, color, waypoints }) => {
+    fetchDrivingRoute(waypoints)
+      .then((route) => {
+        if (!route || reqId !== weekRouteRequestId || state.viewMode !== 'week') return;
+        const preview = previewLines.get(dayIdx);
+        if (preview) weekRouteLayer.removeLayer(preview);
+        window.L.polyline(route.coords, {
+          color,
+          weight: 3,
+          opacity: 0.85,
+          lineCap: 'round',
+          lineJoin: 'round'
+        }).addTo(weekRouteLayer);
+      })
+      .catch(() => {});
+  });
 }
 
 function focusStopOnMap(stopId) {
