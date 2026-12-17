@@ -8,6 +8,56 @@
 const STORAGE_KEY = 'melbourne_trip_planner_2026_v2';
 const LEGACY_STORAGE_KEY = 'melbourne_trip_planner_2026_v1';
 const THEME_STORAGE_KEY = 'melbourne_theme';
+const LANG_STORAGE_KEY = 'melbourne_lang';
+
+let langMode = (() => {
+  try {
+    const v = localStorage.getItem(LANG_STORAGE_KEY);
+    if (v === 'zh' || v === 'en' || v === 'both') return v;
+  } catch (_) {}
+  return 'both';
+})();
+
+function getZh() {
+  return window.MELBOURNE_ZH || { ui: {}, categories: {}, meta: {}, days: {}, stops: {}, day6Options: [], checklist: {}, dining: {} };
+}
+
+function uiLabel(key, enFallback, vars = null) {
+  let zhStr = getZh().ui?.[key] || '';
+  let enStr = enFallback || '';
+  if (vars) {
+    Object.entries(vars).forEach(([k, v]) => {
+      zhStr = zhStr.replace(`{${k}}`, String(v));
+      enStr = enStr.replace(`{${k}}`, String(v));
+    });
+  }
+  if (langMode === 'en') return enStr;
+  if (langMode === 'zh') return zhStr || enStr;
+  return zhStr && zhStr !== enStr ? `${zhStr} ${enStr}` : enStr;
+}
+
+function biInline(en, zh) {
+  const e = escapeHtml(en || '');
+  const z = escapeHtml(zh || '');
+  if (langMode === 'en' || !z) return e;
+  if (langMode === 'zh') return z;
+  return `${z} <span class="bi-inline-en">&bull; ${e}</span>`;
+}
+
+function biStack(en, zh) {
+  const e = escapeHtml(en || '');
+  const z = escapeHtml(zh || '');
+  if (langMode === 'en' || !z) return e;
+  if (langMode === 'zh') return z;
+  return `<span class="bi-zh">${z}</span><span class="bi-en">${e}</span>`;
+}
+
+function setLangMode(next) {
+  if (next !== 'both' && next !== 'zh' && next !== 'en') return;
+  langMode = next;
+  try { localStorage.setItem(LANG_STORAGE_KEY, next); } catch (_) {}
+  renderAll();
+}
 
 const CATEGORIES = {
   drive: {
@@ -812,16 +862,24 @@ function renderDayMap() {
   const toggleMapBtn = document.getElementById('btn-toggle-map');
   const foodToggleBtn = document.getElementById('btn-toggle-food-pins');
 
-  if (titleEl) titleEl.textContent = `Day ${day.dayNum} Route Map`;
-  if (routeBtn) routeBtn.href = buildGoogleRouteUrl(day, dayIdx);
+  const zh = getZh();
+  if (titleEl) titleEl.innerHTML = biInline(`Day ${day.dayNum} Route Map`, `第 ${day.dayNum} 日${zh.ui.routeMap || '路線圖'}`);
+  if (routeBtn) {
+    routeBtn.href = buildGoogleRouteUrl(day, dayIdx);
+    routeBtn.innerHTML = `${escapeHtml(uiLabel('driveRoute', 'Drive Route'))} &nearr;`;
+  }
   if (foodToggleBtn) {
     foodToggleBtn.setAttribute('aria-pressed', String(showFoodPins));
-    foodToggleBtn.textContent = showFoodPins ? 'Hide Food Pins' : 'Show Food Pins';
+    foodToggleBtn.textContent = showFoodPins
+      ? uiLabel('hideFoodPins', 'Hide Food Pins')
+      : uiLabel('showFoodPins', 'Show Food Pins');
   }
   if (bodyEl && toggleMapBtn) {
     bodyEl.hidden = mapCollapsed;
     toggleMapBtn.setAttribute('aria-expanded', String(!mapCollapsed));
-    toggleMapBtn.textContent = mapCollapsed ? 'Show Map' : 'Hide Map';
+    toggleMapBtn.textContent = mapCollapsed
+      ? uiLabel('showMap', 'Show Map')
+      : uiLabel('hideMap', 'Hide Map');
   }
 
   const { mappedStops, waypoints, legStopTargets } = getDayRouteWaypoints(day, dayIdx);
@@ -857,11 +915,11 @@ function renderDayMap() {
     zIndexOffset: -50
   }).addTo(dayMapLayer);
   homeMarker.bindPopup(`
-    <div class="map-popup__kicker">BASE CAMP</div>
-    <div class="map-popup__title">${escapeHtml(home.name)}</div>
+    <div class="map-popup__kicker">${escapeHtml(uiLabel('baseCamp', 'BASE CAMP'))}</div>
+    <div class="map-popup__title">${biInline(home.name, zh.meta.hotelName)}</div>
     <div class="map-popup__note">${escapeHtml(home.address)}</div>
     <div class="map-popup__actions">
-      <a class="map-link" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(home.copyText)}" target="_blank" rel="noopener noreferrer">Open in Maps &nearr;</a>
+      <a class="map-link" href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(home.copyText)}" target="_blank" rel="noopener noreferrer">${escapeHtml(uiLabel('openInMaps', 'Open in Maps'))} &nearr;</a>
     </div>
   `);
   boundsPts.push([homeLat, homeLng]);
@@ -880,13 +938,15 @@ function renderDayMap() {
     const mapUrl = item.map
       ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(item.map)}`
       : `https://www.google.com/maps/search/?api=1&query=${coords.lat},${coords.lng}`;
+    const stopZh = zh.stops?.[item.id];
+    const legPrefix = langMode === 'zh' ? '車程分段' : (langMode === 'en' ? 'Drive leg' : '車程 Leg');
     return `
       <div class="map-popup__kicker">STOP ${idx + 1} &bull; ${escapeHtml(item.time)}</div>
-      <div class="map-popup__title">${escapeHtml(item.title)}</div>
-      ${legInfo ? `<div class="map-popup__leg">Drive leg: ${legInfo.distanceKm} km &bull; ${formatDriveDuration(legInfo.durationMin)}</div>` : ''}
-      ${item.desc ? `<div class="map-popup__note">${escapeHtml(item.desc)}</div>` : ''}
+      <div class="map-popup__title">${biInline(item.title, stopZh?.title)}</div>
+      ${legInfo ? `<div class="map-popup__leg">${legPrefix}: ${legInfo.distanceKm} km &bull; ${formatDriveDuration(legInfo.durationMin)}</div>` : ''}
+      ${item.desc ? `<div class="map-popup__note">${biStack(item.desc, stopZh?.desc)}</div>` : ''}
       <div class="map-popup__actions">
-        <a class="map-link" href="${escapeHtml(mapUrl)}" target="_blank" rel="noopener noreferrer">Open in Maps &nearr;</a>
+        <a class="map-link" href="${escapeHtml(mapUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(uiLabel('openInMaps', 'Open in Maps'))} &nearr;</a>
       </div>
     `;
   };
@@ -917,14 +977,18 @@ function renderDayMap() {
         }).addTo(dayMapLayer);
 
         const mapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(spot.map || spot.name)}`;
+        const spotZh = zh.dining?.[spot.name];
+        const mealLabel = mealKey === 'lunch'
+          ? (langMode === 'zh' ? '午餐' : (langMode === 'en' ? 'LUNCH' : '午餐 LUNCH'))
+          : (langMode === 'zh' ? '晚餐' : (langMode === 'en' ? 'DINNER' : '晚餐 DINNER'));
         const popupEl = document.createElement('div');
         popupEl.innerHTML = `
-          <div class="map-popup__kicker">${mealKey.toUpperCase()} &bull; ${escapeHtml(spot.area)}</div>
+          <div class="map-popup__kicker">${mealLabel} &bull; ${biInline(spot.area, spotZh?.area)}</div>
           <div class="map-popup__title">${escapeHtml(spot.name)}</div>
-          <div class="map-popup__note"><strong>Must try:</strong> ${escapeHtml(spot.mustTry)}</div>
+          <div class="map-popup__note"><strong>${escapeHtml(uiLabel('mustTry', 'Must try'))}:</strong> ${biInline(spot.mustTry, spotZh?.mustTry)}</div>
           <div class="map-popup__actions">
-            <a class="map-link" href="${escapeHtml(mapUrl)}" target="_blank" rel="noopener noreferrer">Maps &nearr;</a>
-            <button type="button" class="text-btn js-popup-add-food">+ Add to Day ${day.dayNum}</button>
+            <a class="map-link" href="${escapeHtml(mapUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(uiLabel('openInMaps', 'Maps'))} &nearr;</a>
+            <button type="button" class="text-btn js-popup-add-food">+ ${escapeHtml(uiLabel('addToDayN', `Add to Day ${day.dayNum}`, { n: day.dayNum }))}</button>
           </div>
         `;
         popupEl.querySelector('.js-popup-add-food')?.addEventListener('click', () => {
@@ -1024,12 +1088,13 @@ function renderWeekMap() {
         })
       }).addTo(weekMapLayer);
 
+      const dayZh = getZh().days?.[day.id];
       const popupEl = document.createElement('div');
       popupEl.innerHTML = `
-        <div class="map-popup__kicker">DAY ${day.dayNum} &bull; ${escapeHtml(day.dateShort)}</div>
-        <div class="map-popup__title">${escapeHtml(day.title)}</div>
+        <div class="map-popup__kicker">${langMode === 'zh' ? `第 ${day.dayNum} 日` : `DAY ${day.dayNum}`} &bull; ${escapeHtml(day.dateShort)}</div>
+        <div class="map-popup__title">${biInline(day.title, dayZh?.title)}</div>
         <div class="map-popup__actions">
-          <button type="button" class="text-btn js-jump-day">Open Day ${day.dayNum} &rarr;</button>
+          <button type="button" class="text-btn js-jump-day">${escapeHtml(uiLabel('openDay', `Open Day ${day.dayNum}`))} &rarr;</button>
         </div>
       `;
       popupEl.querySelector('.js-jump-day')?.addEventListener('click', () => {
@@ -1464,7 +1529,61 @@ function showSyncBanner(mode, msg) {
 }
 
 /* ==================== RENDERING ==================== */
+function renderChromeText() {
+  document.documentElement.lang = langMode === 'en' ? 'en' : 'zh-Hant-HK';
+  const zh = getZh();
+
+  ['both', 'zh', 'en'].forEach((m) => {
+    const btn = document.getElementById(`btn-lang-${m}`);
+    if (btn) btn.setAttribute('aria-pressed', String(langMode === m));
+  });
+
+  const setHtml = (id, html) => {
+    const el = document.getElementById(id);
+    if (el) el.innerHTML = html;
+  };
+  const setText = (id, txt) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = txt;
+  };
+
+  setText('brand-eyebrow', langMode === 'en' ? 'VICTORIA, AUSTRALIA • DEC 19–25, 2026' : (langMode === 'zh' ? zh.ui.brandEyebrow : `${zh.ui.brandEyebrow} • VICTORIA, AUSTRALIA`));
+  setText('brand-duration', langMode === 'en' ? '7 Days / 6 Nights' : (langMode === 'zh' ? zh.ui.brandDuration : `${zh.ui.brandDuration} • 7D/6N`));
+  setHtml('brand-title', langMode === 'en' ? 'Melbourne Field Journal' : (langMode === 'zh' ? escapeHtml(zh.ui.brandTitle) : `${escapeHtml(zh.ui.brandTitle)} <span class="brand-title__en">Melbourne Field Journal</span>`));
+
+  setText('btn-view-day', uiLabel('viewDay', 'Day Folio'));
+  setText('btn-view-week', uiLabel('viewWeek', 'Week Board'));
+  setText('lbl-share', uiLabel('share', 'Share'));
+  setText('lbl-add-stop', uiLabel('addStop', 'Add Stop'));
+  setText('checklist-heading-text', uiLabel('checklistHeading', 'Pre-Booking Checklist'));
+  setText('logistics-heading-text', uiLabel('logisticsHeading', 'Base Camp & Wheels'));
+  setText('btn-reset-open', uiLabel('resetDefault', 'Reset Default'));
+  setText('week-view-heading', uiLabel('weekTitle', '7-Day Trip Overview'));
+  setText('week-view-sub', uiLabel('weekSub', 'Select any day sheet to view its full schedule and driving notes.'));
+  setText('btn-back-day', uiLabel('backToDay', 'Back to Day Folio'));
+  setText('week-map-title', uiLabel('weekMapTitle', 'Melbourne 7-Day Area Map'));
+  setText('week-map-sub', uiLabel('weekMapSub', 'Click any marker to jump to that day'));
+
+  setText('leg-home', uiLabel('legHome', 'The Marker (Base)'));
+  setText('leg-stop', uiLabel('legStop', 'Planned Stops'));
+  setText('leg-done', uiLabel('legDone', 'Completed'));
+  setText('leg-food', uiLabel('legFood', 'Lunch / Dinner'));
+
+  const chkInput = document.getElementById('new-checklist-input');
+  if (chkInput) chkInput.placeholder = uiLabel('checklistPlaceholder', 'Add booking or packing item...');
+  const chkBtn = document.querySelector('#add-checklist-form button[type="submit"]');
+  if (chkBtn) chkBtn.textContent = uiLabel('addChecklistBtn', 'Add');
+
+  const status = document.getElementById('save-status');
+  if (status) {
+    status.textContent = pendingSharedPayload
+      ? uiLabel('previewingShared', 'Previewing shared link')
+      : uiLabel('savedLocally', 'Saved locally');
+  }
+}
+
 function renderAll() {
+  renderChromeText();
   renderViewMode();
   renderLogistics();
   renderDayNavs();
@@ -1497,33 +1616,35 @@ function renderViewMode() {
 
 function renderLogistics() {
   const meta = getActiveMeta();
+  const zh = getZh().meta;
   const html = `
     <div class="logistics-box">
       <div class="logistics-box__head">
-        <span class="logistics-box__title">${escapeHtml(meta.accommodation.name)}</span>
-        <button type="button" class="text-btn" id="copy-hotel-btn">Copy</button>
+        <span class="logistics-box__title">${biInline(meta.accommodation.name, zh.hotelName)}</span>
+        <button type="button" class="text-btn" id="copy-hotel-btn">${escapeHtml(uiLabel('copy', 'Copy'))}</button>
       </div>
       <p class="logistics-box__text">${escapeHtml(meta.accommodation.address)}</p>
-      <p class="logistics-box__meta">${escapeHtml(meta.accommodation.hours)}</p>
+      <p class="logistics-box__meta">${biInline(meta.accommodation.hours, zh.hotelHours)}</p>
     </div>
     <div class="logistics-box logistics-box--car">
       <div class="logistics-box__head">
-        <span class="logistics-box__title">${escapeHtml(meta.carRental.name)}</span>
+        <span class="logistics-box__title">${biInline(meta.carRental.name, zh.carName)}</span>
       </div>
-      <p class="logistics-box__text">${escapeHtml(meta.carRental.location)}</p>
-      <p class="logistics-box__meta">${escapeHtml(meta.carRental.requirements)}</p>
+      <p class="logistics-box__text">${biStack(meta.carRental.location, zh.carLocation)}</p>
+      <p class="logistics-box__meta">${biStack(meta.carRental.requirements, zh.carReq)}</p>
     </div>
   `;
 
   document.getElementById('logistics-stack').innerHTML = html;
 
   document.getElementById('copy-hotel-btn')?.addEventListener('click', () => {
-    copyText(meta.accommodation.copyText, 'Hotel address copied!');
+    copyText(meta.accommodation.copyText, langMode === 'zh' ? '已複製酒店地址！' : 'Hotel address copied!');
   });
 }
 
 function renderDayNavs() {
   const ribbon = document.getElementById('day-ribbon');
+  const zh = getZh();
 
   let totalItems = 0;
   let doneItems = 0;
@@ -1531,19 +1652,21 @@ function renderDayNavs() {
     totalItems += d.items.length;
     doneItems += d.items.filter((i) => i.done).length;
   });
-  document.getElementById('sidebar-progress-badge').textContent = `${doneItems}/${totalItems} stops done`;
+  document.getElementById('sidebar-progress-badge').textContent = uiLabel('totalStopsDone', `${doneItems}/${totalItems} stops done`, { done: doneItems, total: totalItems });
 
   ribbon.innerHTML = state.days.map((day, idx) => {
     const active = idx === state.selectedDay;
     const doneCount = day.items.filter((i) => i.done).length;
     const allDone = day.items.length > 0 && doneCount === day.items.length;
+    const dayZh = zh.days?.[day.id];
+    const wkLabel = langMode === 'en' ? day.weekday : (langMode === 'zh' ? (dayZh?.weekday || day.weekday) : `${dayZh?.weekday || ''} ${day.weekday}`);
     return `
       <button type="button" role="tab" class="ribbon-tab" data-day-idx="${idx}" aria-selected="${active}">
         <span class="ribbon-tab__num">D${day.dayNum}</span>
         <span class="ribbon-tab__copy">
-          <span class="ribbon-tab__date">${escapeHtml(day.weekday)} ${escapeHtml(day.dateShort)}</span>
+          <span class="ribbon-tab__date">${escapeHtml(wkLabel)} ${escapeHtml(day.dateShort)}</span>
           <span class="ribbon-tab__meta ${allDone ? 'ribbon-tab__meta--done' : ''}">
-            ${allDone ? 'Done' : `${day.items.length} stops`}
+            ${allDone ? escapeHtml(uiLabel('doneBadge', 'Done')) : escapeHtml(uiLabel('stopsCount', `${day.items.length} stops`, { n: day.items.length }))}
           </span>
         </span>
       </button>
@@ -1566,6 +1689,8 @@ function renderDayNavs() {
 function renderActiveDay() {
   const day = state.days[state.selectedDay];
   if (!day) return;
+  const zh = getZh();
+  const dayZh = zh.days?.[day.id];
 
   const doneCount = day.items.filter((i) => i.done).length;
   const hero = document.getElementById('day-hero-card');
@@ -1573,17 +1698,17 @@ function renderActiveDay() {
     <div class="day-hero__top">
       <div>
         <div class="day-hero__badges">
-          <span class="day-tag">Day ${day.dayNum}</span>
-          <span class="day-date-full">${escapeHtml(day.fullDate)}</span>
+          <span class="day-tag">${langMode === 'en' ? `Day ${day.dayNum}` : (langMode === 'zh' ? `第 ${day.dayNum} 日` : `第 ${day.dayNum} 日 Day ${day.dayNum}`)}</span>
+          <span class="day-date-full">${biInline(day.fullDate, dayZh?.fullDate)}</span>
           <span class="drive-pill">
             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
               <path d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/>
             </svg>
-            ${escapeHtml(day.driveSummary)}
+            <span>${biInline(day.driveSummary, dayZh?.driveSummary)}</span>
           </span>
         </div>
-        <h2 id="active-day-heading" class="day-hero__title" tabindex="-1">${escapeHtml(day.title)}</h2>
-        <p class="day-hero__sub">${escapeHtml(day.subtitle)}</p>
+        <h2 id="active-day-heading" class="day-hero__title" tabindex="-1">${biStack(day.title, dayZh?.title)}</h2>
+        <p class="day-hero__sub">${biStack(day.subtitle, dayZh?.subtitle)}</p>
       </div>
       <div class="day-hero__nav-arrows">
         ${state.selectedDay > 0 ? `
@@ -1599,8 +1724,8 @@ function renderActiveDay() {
       </div>
     </div>
     <div class="day-hero__foot">
-      <span class="mono-stat">${doneCount} of ${day.items.length} stops completed</span>
-      <button type="button" class="text-btn" id="btn-add-to-day">+ Add stop to Day ${day.dayNum}</button>
+      <span class="mono-stat">${escapeHtml(uiLabel('stopsCompleted', `${doneCount} of ${day.items.length} stops completed`, { done: doneCount, total: day.items.length }))}</span>
+      <button type="button" class="text-btn" id="btn-add-to-day">+ ${escapeHtml(uiLabel('addStopToDay', `Add stop to Day ${day.dayNum}`, { n: day.dayNum }))}</button>
     </div>
   `;
 
@@ -1612,15 +1737,22 @@ function renderActiveDay() {
   const day6Box = document.getElementById('day6-quick-picks');
   if (state.selectedDay === 5) {
     day6Box.hidden = false;
-    document.getElementById('day6-options-grid').innerHTML = getDay6Options().map((opt, idx) => `
-      <button type="button" class="pick-card" data-day6-idx="${idx}">
-        <div class="pick-card__head">
-          <span class="pick-card__title">${escapeHtml(opt.title)}</span>
-          <span class="pick-card__add">+ Add</span>
-        </div>
-        <p class="pick-card__desc">${escapeHtml(opt.desc)}</p>
-      </button>
-    `).join('');
+    const d6Title = document.getElementById('day6-picks-heading');
+    const d6Sub = day6Box.querySelector('.quick-picks__sub');
+    if (d6Title) d6Title.textContent = uiLabel('day6Title', 'Christmas Eve Ideas');
+    if (d6Sub) d6Sub.textContent = uiLabel('day6Sub', 'Tap any stamp below to slot it directly into Day 6.');
+    document.getElementById('day6-options-grid').innerHTML = getDay6Options().map((opt, idx) => {
+      const optZh = zh.day6Options?.[idx];
+      return `
+        <button type="button" class="pick-card" data-day6-idx="${idx}">
+          <div class="pick-card__head">
+            <span class="pick-card__title">${biInline(opt.title, optZh?.title)}</span>
+            <span class="pick-card__add">+ ${escapeHtml(uiLabel('addBtn', 'Add'))}</span>
+          </div>
+          <p class="pick-card__desc">${biStack(opt.desc, optZh?.desc)}</p>
+        </button>
+      `;
+    }).join('');
     document.querySelectorAll('[data-day6-idx]').forEach((btn) => {
       btn.addEventListener('click', () => addDay6Option(Number(btn.dataset.day6Idx)));
     });
@@ -1635,17 +1767,20 @@ function renderActiveDay() {
   if (day.items.length === 0) {
     container.innerHTML = `
       <div class="empty-day">
-        <p class="day-hero__sub">No stops planned for Day ${day.dayNum} yet.</p>
-        <button type="button" class="btn btn--primary" id="btn-empty-add">+ Add First Stop</button>
+        <p class="day-hero__sub">${escapeHtml(uiLabel('noStopsYet', `No stops planned for Day ${day.dayNum} yet.`, { n: day.dayNum }))}</p>
+        <button type="button" class="btn btn--primary" id="btn-empty-add">+ ${escapeHtml(uiLabel('addFirstStop', 'Add First Stop'))}</button>
       </div>
     `;
     document.getElementById('btn-empty-add')?.addEventListener('click', () => openActivityDialog(state.selectedDay));
     renderDining(day, state.selectedDay);
+    renderDayMap();
     return;
   }
 
   container.innerHTML = day.items.map((item, idx) => {
     const cat = CATEGORIES[item.category] || CATEGORIES.sightseeing;
+    const catZh = zh.categories?.[item.category];
+    const stopZh = zh.stops?.[item.id];
     const coords = resolveStopCoords(item, state.selectedDay);
     const mapUrl = item.map
       ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(item.map)}`
@@ -1667,33 +1802,33 @@ function renderActiveDay() {
               </span>
               <span class="cat-badge ${cat.cls}">
                 ${cat.icon}
-                ${cat.label}
+                <span>${biInline(cat.label, catZh)}</span>
               </span>
             </div>
 
-            <h3 class="stop-card__title">${escapeHtml(item.title)}</h3>
-            ${item.desc ? `<p class="stop-card__desc">${escapeHtml(item.desc)}</p>` : ''}
+            <h3 class="stop-card__title">${biInline(item.title, stopZh?.title)}</h3>
+            ${item.desc ? `<p class="stop-card__desc">${biStack(item.desc, stopZh?.desc)}</p>` : ''}
 
             ${item.tip ? `
               <div class="stop-tip">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                   <circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/>
                 </svg>
-                <span>${escapeHtml(item.tip)}</span>
+                <span>${biStack(item.tip, stopZh?.tip)}</span>
               </div>
             ` : ''}
 
             <div class="stop-card__foot">
               <div class="stop-links">
                 ${coords ? `
-                  <button type="button" class="text-btn" data-locate-stop="${escapeHtml(item.id)}">Show on Map</button>
+                  <button type="button" class="text-btn" data-locate-stop="${escapeHtml(item.id)}">${escapeHtml(uiLabel('showOnMap', 'Show on Map'))}</button>
                 ` : ''}
                 ${mapUrl ? `
                   <a class="map-link" href="${escapeHtml(mapUrl)}" target="_blank" rel="noopener noreferrer">
                     <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                       <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/>
                     </svg>
-                    Open in Maps
+                    ${escapeHtml(uiLabel('openInMaps', 'Open in Maps'))}
                   </a>
                 ` : ''}
               </div>
@@ -1756,11 +1891,13 @@ function renderDining(day, dayIdx) {
   const section = document.getElementById('dining-section');
   if (!section) return;
   const dining = getDiningForDay(day, dayIdx);
+  const zhDining = getZh().dining || {};
 
   const renderMealColumn = (mealKey, label, spots) => `
     <div class="dining-meal-group">
-      <div class="dining-meal-label">${label}</div>
+      <div class="dining-meal-label">${escapeHtml(label)}</div>
       ${(spots || []).map((spot, idx) => {
+        const spotZh = zhDining[spot.name];
         const mapUrl = spot.map
           ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(spot.map)}`
           : '';
@@ -1768,19 +1905,19 @@ function renderDining(day, dayIdx) {
           <article class="dining-card">
             <div class="dining-card__top">
               <h4 class="dining-card__name">${escapeHtml(spot.name)}</h4>
-              <span class="dining-card__area">${escapeHtml(spot.area)}</span>
+              <span class="dining-card__area">${biInline(spot.area, spotZh?.area)}</span>
             </div>
             <div class="dining-must">
-              <strong>Must try</strong>
-              <span>${escapeHtml(spot.mustTry)}</span>
+              <strong>${escapeHtml(uiLabel('mustTry', 'Must try'))}</strong>
+              <span>${biStack(spot.mustTry, spotZh?.mustTry)}</span>
             </div>
-            <p class="dining-card__note">${escapeHtml(spot.note)}</p>
+            <p class="dining-card__note">${biStack(spot.note, spotZh?.note)}</p>
             <div class="dining-card__actions">
               <div class="stop-links">
-                ${resolveDiningCoords(spot, dayIdx, mealKey, idx) ? `<button type="button" class="text-btn" data-pin-dining="${mealKey}:${idx}">Pin</button>` : ''}
-                ${mapUrl ? `<a class="map-link" href="${escapeHtml(mapUrl)}" target="_blank" rel="noopener noreferrer">Maps &nearr;</a>` : ''}
+                ${resolveDiningCoords(spot, dayIdx, mealKey, idx) ? `<button type="button" class="text-btn" data-pin-dining="${mealKey}:${idx}">${escapeHtml(uiLabel('pinOnMap', 'Pin'))}</button>` : ''}
+                ${mapUrl ? `<a class="map-link" href="${escapeHtml(mapUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(uiLabel('openInMaps', 'Maps'))} &nearr;</a>` : ''}
               </div>
-              <button type="button" class="text-btn" data-add-dining="${mealKey}:${idx}">+ Add to Day ${day.dayNum}</button>
+              <button type="button" class="text-btn" data-add-dining="${mealKey}:${idx}">+ ${escapeHtml(uiLabel('addToDayN', `Add to Day ${day.dayNum}`, { n: day.dayNum }))}</button>
             </div>
           </article>
         `;
@@ -1790,12 +1927,12 @@ function renderDining(day, dayIdx) {
 
   section.innerHTML = `
     <div class="dining-section__head">
-      <h3 id="dining-heading" class="dining-section__title">Nearby Restaurants &amp; Must-Try Dishes</h3>
-      <span class="dining-section__sub">3 lunch + 3 dinner picks along your Day ${day.dayNum} route</span>
+      <h3 id="dining-heading" class="dining-section__title">${escapeHtml(uiLabel('diningHeading', 'Nearby Restaurants & Must-Try Dishes'))}</h3>
+      <span class="dining-section__sub">${escapeHtml(uiLabel('diningSub', `3 lunch + 3 dinner picks along your Day ${day.dayNum} route`, { n: day.dayNum }))}</span>
     </div>
     <div class="dining-columns">
-      ${renderMealColumn('lunch', dayIdx === 6 ? 'Lunch / Morning (Dec 25)' : 'Lunch Nearby', dining.lunch)}
-      ${renderMealColumn('dinner', dayIdx === 6 ? 'Dinner / MEL Airport' : 'Dinner Nearby', dining.dinner)}
+      ${renderMealColumn('lunch', dayIdx === 6 ? uiLabel('lunchDec25', 'Lunch / Morning (Dec 25)') : uiLabel('lunchNearby', 'Lunch Nearby'), dining.lunch)}
+      ${renderMealColumn('dinner', dayIdx === 6 ? uiLabel('dinnerDec25', 'Dinner / MEL Airport') : uiLabel('dinnerNearby', 'Dinner Nearby'), dining.dinner)}
     </div>
   `;
 
@@ -1846,20 +1983,22 @@ function renderChecklist() {
   document.getElementById('checklist-count').textContent = `${done}/${total}`;
   document.getElementById('checklist-progress-bar').style.width = `${pct}%`;
 
+  const zhChk = getZh().checklist || {};
   container.innerHTML = state.checklist.map((item) => {
     const safeUrl = sanitizeUrl(item.link);
     const chkId = `chk-item-${item.id}`;
+    const cZh = zhChk[item.id];
     return `
       <div class="check-row ${item.done ? 'check-row--done' : ''}">
         <label class="check-row__label" for="${escapeHtml(chkId)}">
           <input id="${escapeHtml(chkId)}" type="checkbox" class="check-input check-input--square" ${item.done ? 'checked' : ''} data-toggle-check="${escapeHtml(item.id)}" />
           <span>
-            <span class="check-row__text">${escapeHtml(item.text)}</span>
-            ${item.note ? `<span class="check-row__note">${escapeHtml(item.note)}</span>` : ''}
+            <span class="check-row__text">${biInline(item.text, cZh?.text)}</span>
+            ${item.note ? `<span class="check-row__note">${biInline(item.note, cZh?.note)}</span>` : ''}
           </span>
         </label>
         <div class="check-row__meta">
-          ${safeUrl ? `<a class="book-link" href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer">Book ↗</a>` : ''}
+          ${safeUrl ? `<a class="book-link" href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(uiLabel('book', 'Book'))} ↗</a>` : ''}
           <button type="button" class="icon-btn icon-btn--danger" data-delete-check="${escapeHtml(item.id)}" title="Remove item" aria-label="Remove ${escapeHtml(item.text)}">
             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
           </button>
@@ -1878,29 +2017,37 @@ function renderChecklist() {
 
 function renderWeekBoard() {
   const grid = document.getElementById('week-board-grid');
-  grid.innerHTML = state.days.map((day, idx) => `
-    <button type="button" class="week-card" data-week-day="${idx}">
-      <div>
-        <div class="week-card__head">
-          <span class="day-tag">Day ${day.dayNum}</span>
-          <span class="mono-stat">${escapeHtml(day.weekday)}, ${escapeHtml(day.dateShort)}</span>
+  const zh = getZh();
+  grid.innerHTML = state.days.map((day, idx) => {
+    const dayZh = zh.days?.[day.id];
+    const wkLabel = langMode === 'en' ? day.weekday : (langMode === 'zh' ? (dayZh?.weekday || day.weekday) : `${dayZh?.weekday || ''} ${day.weekday}`);
+    return `
+      <button type="button" class="week-card" data-week-day="${idx}">
+        <div>
+          <div class="week-card__head">
+            <span class="day-tag">${langMode === 'en' ? `Day ${day.dayNum}` : (langMode === 'zh' ? `第 ${day.dayNum} 日` : `第 ${day.dayNum} 日 Day ${day.dayNum}`)}</span>
+            <span class="mono-stat">${escapeHtml(wkLabel)}, ${escapeHtml(day.dateShort)}</span>
+          </div>
+          <h3 class="week-card__title">${biStack(day.title, dayZh?.title)}</h3>
+          <ul class="week-card__list">
+            ${day.items.map((it) => {
+              const sZh = zh.stops?.[it.id];
+              return `
+                <li class="week-card__item ${it.done ? 'week-card__item--done' : ''}">
+                  <span class="week-dot ${it.done ? 'week-dot--done' : ''}" aria-hidden="true"></span>
+                  <span><strong>${escapeHtml(it.time)}:</strong> ${biInline(it.title, sZh?.title)}</span>
+                </li>
+              `;
+            }).join('')}
+          </ul>
         </div>
-        <h3 class="week-card__title">${escapeHtml(day.title)}</h3>
-        <ul class="week-card__list">
-          ${day.items.map((it) => `
-            <li class="week-card__item ${it.done ? 'week-card__item--done' : ''}">
-              <span class="week-dot ${it.done ? 'week-dot--done' : ''}" aria-hidden="true"></span>
-              <span><strong>${escapeHtml(it.time)}:</strong> ${escapeHtml(it.title)}</span>
-            </li>
-          `).join('')}
-        </ul>
-      </div>
-      <div class="week-card__foot">
-        <span>${escapeHtml(day.driveSummary)}</span>
-        <span>Open Day &rarr;</span>
-      </div>
-    </button>
-  `).join('');
+        <div class="week-card__foot">
+          <span>${biInline(day.driveSummary, dayZh?.driveSummary)}</span>
+          <span>${escapeHtml(uiLabel('openDay', 'Open Day'))} &rarr;</span>
+        </div>
+      </button>
+    `;
+  }).join('');
 
   grid.querySelectorAll('[data-week-day]').forEach((card) => {
     card.addEventListener('click', () => selectDay(Number(card.dataset.weekDay), true));
@@ -2257,6 +2404,9 @@ async function init() {
   syncWithCanonicalJson();
 
   // Header & View Controls
+  document.querySelectorAll('[data-lang]').forEach((btn) => {
+    btn.addEventListener('click', () => setLangMode(btn.dataset.lang));
+  });
   document.getElementById('btn-view-day').addEventListener('click', () => setViewMode('day'));
   document.getElementById('btn-view-week').addEventListener('click', () => setViewMode('week'));
   document.getElementById('btn-back-day').addEventListener('click', () => setViewMode('day'));

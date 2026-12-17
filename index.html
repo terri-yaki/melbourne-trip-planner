@@ -7,10 +7,10 @@
   <title>Melbourne Field Journal • Dec 19–25, 2026</title>
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
 
-  <!-- Typography: Fraunces (upright editorial display) + Geist (body) + Geist Mono (timestamps) -->
+  <!-- Typography: Fraunces + Geist + Geist Mono + Traditional Chinese (HK/Canto) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Geist+Mono:wght@400;500;600&family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Geist+Mono:wght@400;500;600&family=Geist:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&family=Noto+Serif+TC:wght@600;700&display=swap" rel="stylesheet" />
 
   <script>
     (function () {
@@ -41,20 +41,26 @@
         </div>
         <div class="brand-copy">
           <div class="brand-copy__eyebrow">
-            <span class="mono-kicker">VICTORIA, AUSTRALIA &bull; DEC 19–25, 2026</span>
-            <span class="status-tag">7 Days / 6 Nights</span>
+            <span class="mono-kicker" id="brand-eyebrow">澳洲維多利亞省 &bull; VICTORIA, AUSTRALIA &bull; DEC 19–25, 2026</span>
+            <span class="status-tag" id="brand-duration">7日6夜 &bull; 7D/6N</span>
           </div>
-          <h1 class="brand-title">Melbourne Field Journal</h1>
+          <h1 class="brand-title" id="brand-title">墨爾本自駕遊手冊 <span class="brand-title__en">Melbourne Field Journal</span></h1>
         </div>
       </div>
 
       <div class="masthead__controls">
+        <div class="segmented" role="group" aria-label="Language">
+          <button type="button" id="btn-lang-both" class="segmented__btn" data-lang="both" aria-pressed="true">粵+EN</button>
+          <button type="button" id="btn-lang-zh" class="segmented__btn" data-lang="zh" aria-pressed="false">粵語</button>
+          <button type="button" id="btn-lang-en" class="segmented__btn" data-lang="en" aria-pressed="false">EN</button>
+        </div>
+
         <div class="segmented" role="group" aria-label="View mode">
           <button type="button" id="btn-view-day" class="segmented__btn" aria-pressed="true">
-            Day Folio
+            單日行程 Day Folio
           </button>
           <button type="button" id="btn-view-week" class="segmented__btn" aria-pressed="false">
-            Week Board
+            七日總覽 Week Board
           </button>
         </div>
 
@@ -64,7 +70,7 @@
             <polyline points="16 6 12 2 8 6" />
             <line x1="12" y1="2" x2="12" y2="15" />
           </svg>
-          <span class="btn__label">Share</span>
+          <span class="btn__label" id="lbl-share">分享 Share</span>
         </button>
 
         <button type="button" id="btn-theme-toggle" class="btn btn--icon" title="Switch Light Paper / Dark Ink" aria-label="Switch color theme">
@@ -76,7 +82,7 @@
             <line x1="12" y1="5" x2="12" y2="19" />
             <line x1="5" y1="12" x2="19" y2="12" />
           </svg>
-          <span>Add Stop</span>
+          <span id="lbl-add-stop">新增 Add Stop</span>
         </button>
       </div>
     </div>
@@ -136,10 +142,10 @@
           <div id="day-map-body" class="map-card__body">
             <div id="day-map" class="leaflet-host" role="region" aria-label="Interactive day route map"></div>
             <div id="day-map-legend" class="map-legend">
-              <span class="legend-item"><span class="legend-dot legend-dot--home"></span> The Marker (Base)</span>
-              <span class="legend-item"><span class="legend-dot legend-dot--stop"></span> Planned Stops</span>
-              <span class="legend-item"><span class="legend-dot legend-dot--done"></span> Completed</span>
-              <span class="legend-item"><span class="legend-dot legend-dot--food"></span> Lunch / Dinner</span>
+              <span class="legend-item"><span class="legend-dot legend-dot--home"></span> <span id="leg-home">酒店基地 The Marker (Base)</span></span>
+              <span class="legend-item"><span class="legend-dot legend-dot--stop"></span> <span id="leg-stop">行程景點 Planned Stops</span></span>
+              <span class="legend-item"><span class="legend-dot legend-dot--done"></span> <span id="leg-done">已完成 Completed</span></span>
+              <span class="legend-item"><span class="legend-dot legend-dot--food"></span> <span id="leg-food">午/晚餐推介 Lunch / Dinner</span></span>
             </div>
           </div>
         </section>
@@ -171,7 +177,7 @@
                 <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
                 <polyline points="22 4 12 14.01 9 11.01" />
               </svg>
-              Pre-Booking Checklist
+              <span id="checklist-heading-text">出發前清單 Pre-Booking Checklist</span>
             </h2>
             <span id="checklist-count" class="count-pill">0/6</span>
           </div>
@@ -191,14 +197,14 @@
 
         <section class="paper-card">
           <div class="paper-card__head">
-            <h2 class="paper-card__eyebrow">Base Camp &amp; Wheels</h2>
+            <h2 class="paper-card__eyebrow" id="logistics-heading-text">住宿及租車 Base Camp &amp; Wheels</h2>
           </div>
           <div id="logistics-stack" class="logistics-stack"></div>
         </section>
 
         <div class="utility-row">
           <span id="save-status" class="utility-row__status">Saved locally</span>
-          <button type="button" id="btn-reset-open" class="text-btn text-btn--danger">Reset Default Plan</button>
+          <button type="button" id="btn-reset-open" class="text-btn text-btn--danger">重設預設行程 Reset Default</button>
         </div>
       </aside>
     </div>
@@ -207,16 +213,16 @@
     <section id="week-view-container" class="week-view" hidden aria-labelledby="week-view-heading">
       <div class="week-view__head">
         <div>
-          <h2 id="week-view-heading" class="week-view__title" tabindex="-1">7-Day Trip Overview</h2>
-          <p class="week-view__sub">Select any day sheet to view its full schedule and driving notes.</p>
+          <h2 id="week-view-heading" class="week-view__title" tabindex="-1">7日行程總覽 7-Day Trip Overview</h2>
+          <p class="week-view__sub" id="week-view-sub">揀選任何一日卡片即可查看詳細路線同餐廳推介。Select any day sheet to view its full schedule.</p>
         </div>
-        <button type="button" id="btn-back-day" class="btn btn--secondary">Back to Day Folio</button>
+        <button type="button" id="btn-back-day" class="btn btn--secondary">返回單日行程 Back to Day Folio</button>
       </div>
       <section id="week-map-card" class="map-card week-map-card" aria-labelledby="week-map-title">
         <div class="map-card__head">
           <div class="map-card__title-group">
-            <h3 id="week-map-title" class="map-card__title">Melbourne 7-Day Area Map</h3>
-            <span class="mono-stat">Click any marker to jump to that day</span>
+            <h3 id="week-map-title" class="map-card__title">墨爾本7日路線總覽圖 Melbourne 7-Day Area Map</h3>
+            <span class="mono-stat" id="week-map-sub">撳任何標記跳去嗰日行程 Click any marker to jump to that day</span>
           </div>
         </div>
         <div class="map-card__body">
@@ -400,6 +406,7 @@
   <div id="sr-announcer" aria-live="polite" class="sr-only"></div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="" defer></script>
+  <script src="./i18n.js" defer></script>
   <script src="./app.js" defer></script>
 </body>
 </html>

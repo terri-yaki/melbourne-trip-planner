@@ -7,9 +7,9 @@
 :root {
   color-scheme: light;
 
-  --font-display: "Fraunces", ui-serif, Georgia, serif;
-  --font-body: "Geist", ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-display: "Fraunces", "Noto Serif TC", ui-serif, Georgia, serif;
+  --font-body: "Geist", "Noto Sans TC", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: "Geist Mono", "Noto Sans TC", ui-monospace, SFMono-Regular, monospace;
 
   /* Tactile Warm Paper Light Palette (Default) */
   --paper: oklch(94.8% 0.017 80);          /* warm archival cotton paper */
@@ -377,11 +377,35 @@ a {
 .brand-title {
   font-family: var(--font-display);
   font-weight: 700;
-  font-size: clamp(1.15rem, 1rem + 0.65vw, 1.5rem);
-  line-height: 1.15;
+  font-size: clamp(1.12rem, 0.98rem + 0.65vw, 1.45rem);
+  line-height: 1.18;
   letter-spacing: -0.02em;
   color: var(--ink);
   text-wrap: balance;
+}
+
+.brand-title__en {
+  font-size: 0.82em;
+  font-weight: 600;
+  color: var(--ink-soft);
+  margin-inline-start: 0.25rem;
+}
+
+/* Bilingual stacked copy helper */
+.bi-zh {
+  display: block;
+}
+
+.bi-en {
+  display: block;
+  font-size: 0.88em;
+  color: var(--muted);
+  margin-block-start: 0.14rem;
+}
+
+.bi-inline-en {
+  font-weight: 500;
+  color: var(--ink-soft);
 }
 
 .masthead__controls {
