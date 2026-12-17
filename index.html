@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="light">
+<html lang="zh-Hant-HK" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="color-scheme" content="light dark" />
-  <title>Melbourne Field Journal • Dec 19–25, 2026</title>
+  <title>墨爾本自駕遊手冊 Melbourne Field Journal • Dec 19–25, 2026</title>
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
 
   <!-- Typography: Fraunces + Geist + Geist Mono + Traditional Chinese (HK/Canto) -->
@@ -27,7 +27,7 @@
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
-  <a class="skip-link" href="#main-content">Skip to itinerary</a>
+  <a class="skip-link" id="skip-link" href="#main-content">跳至行程 Skip to itinerary</a>
 
   <!-- ==================== EDITORIAL MASTHEAD ==================== -->
   <header class="masthead">
@@ -44,27 +44,33 @@
             <span class="mono-kicker" id="brand-eyebrow">澳洲維多利亞省 &bull; VICTORIA, AUSTRALIA &bull; DEC 19–25, 2026</span>
             <span class="status-tag" id="brand-duration">7日6夜 &bull; 7D/6N</span>
           </div>
-          <h1 class="brand-title" id="brand-title">墨爾本自駕遊手冊 <span class="brand-title__en">Melbourne Field Journal</span></h1>
+          <h1 class="brand-title" id="brand-title"><span class="brand-title__full">墨爾本自駕遊手冊</span><span class="brand-title__short">墨爾本</span> <span class="brand-title__en">Melbourne Field Journal</span></h1>
         </div>
       </div>
 
       <div class="masthead__controls">
-        <div class="segmented" role="group" aria-label="Language">
-          <button type="button" id="btn-lang-both" class="segmented__btn" data-lang="both" aria-pressed="true">粵+EN</button>
-          <button type="button" id="btn-lang-zh" class="segmented__btn" data-lang="zh" aria-pressed="false">粵語</button>
-          <button type="button" id="btn-lang-en" class="segmented__btn" data-lang="en" aria-pressed="false">EN</button>
+        <div class="segmented" role="group" aria-label="檢視模式 View mode">
+          <button type="button" id="btn-view-day" class="segmented__btn" aria-pressed="true" title="單日行程 Day Folio">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <rect x="3" y="4" width="18" height="18" rx="2" />
+              <line x1="16" y1="2" x2="16" y2="6" />
+              <line x1="8" y1="2" x2="8" y2="6" />
+              <line x1="3" y1="10" x2="21" y2="10" />
+            </svg>
+            <span class="btn__label" id="lbl-view-day">單日 Day</span>
+          </button>
+          <button type="button" id="btn-view-week" class="segmented__btn" aria-pressed="false" title="7日總覽 Week Board">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <rect x="3" y="3" width="7" height="7" rx="1" />
+              <rect x="14" y="3" width="7" height="7" rx="1" />
+              <rect x="3" y="14" width="7" height="7" rx="1" />
+              <rect x="14" y="14" width="7" height="7" rx="1" />
+            </svg>
+            <span class="btn__label" id="lbl-view-week">七日 Week</span>
+          </button>
         </div>
 
-        <div class="segmented" role="group" aria-label="View mode">
-          <button type="button" id="btn-view-day" class="segmented__btn" aria-pressed="true">
-            單日行程 Day Folio
-          </button>
-          <button type="button" id="btn-view-week" class="segmented__btn" aria-pressed="false">
-            七日總覽 Week Board
-          </button>
-        </div>
-
-        <button type="button" id="btn-share-open" class="btn btn--secondary" aria-label="Share or export trip">
+        <button type="button" id="btn-share-open" class="btn btn--secondary btn--compact" title="分享或匯出行程 Share or export trip" aria-label="分享或匯出行程 Share or export trip">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />
             <polyline points="16 6 12 2 8 6" />
@@ -73,16 +79,16 @@
           <span class="btn__label" id="lbl-share">分享 Share</span>
         </button>
 
-        <button type="button" id="btn-theme-toggle" class="btn btn--icon" title="Switch Light Paper / Dark Ink" aria-label="Switch color theme">
+        <button type="button" id="btn-theme-toggle" class="btn btn--icon" title="切換淺色紙張／深色墨水模式 Switch Light Paper / Dark Ink" aria-label="切換色彩主題 Switch color theme">
           <span id="theme-icon" aria-hidden="true"></span>
         </button>
 
-        <button type="button" id="btn-add-stop" class="btn btn--primary">
+        <button type="button" id="btn-add-stop" class="btn btn--primary btn--compact" title="新增行程站點 Add Stop" aria-label="新增行程站點 Add Stop">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <line x1="12" y1="5" x2="12" y2="19" />
             <line x1="5" y1="12" x2="19" y2="12" />
           </svg>
-          <span id="lbl-add-stop">新增 Add Stop</span>
+          <span class="btn__label" id="lbl-add-stop">新增 Add</span>
         </button>
       </div>
     </div>
@@ -90,9 +96,9 @@
     <!-- Full-Width 7-Day Almanac Index Ribbon -->
     <div id="day-ribbon-wrap" class="day-ribbon-wrap">
       <div class="day-ribbon-shell">
-        <div id="day-ribbon" class="day-ribbon scroller" role="tablist" aria-label="Trip days"></div>
+        <div id="day-ribbon" class="day-ribbon scroller" role="tablist" aria-label="行程日數 Trip days"></div>
         <div class="ribbon-summary">
-          <span id="sidebar-progress-badge" class="mono-stat">0/0 stops done</span>
+          <span id="sidebar-progress-badge" class="mono-stat">0/0 站完成 stops done</span>
         </div>
       </div>
     </div>
@@ -102,109 +108,185 @@
   <div id="sync-banner" class="sync-banner" hidden>
     <div class="sync-banner__inner">
       <div class="sync-banner__text">
-        <span class="sync-banner__badge" id="sync-banner-badge">Shared Trip</span>
-        <p id="sync-banner-msg">Viewing a shared Melbourne itinerary.</p>
+        <span class="sync-banner__badge" id="sync-banner-badge">分享行程 Shared Trip</span>
+        <p id="sync-banner-msg">正在預覽分享嘅墨爾本行程。Previewing a shared Melbourne itinerary.</p>
       </div>
       <div class="sync-banner__actions">
-        <button type="button" id="btn-sync-accept" class="btn btn--primary btn--sm">Save to This Device</button>
-        <button type="button" id="btn-sync-dismiss" class="btn btn--secondary btn--sm">Keep Local Copy</button>
+        <button type="button" id="btn-sync-accept" class="btn btn--primary btn--sm">儲存到此裝置 Save to This Device</button>
+        <button type="button" id="btn-sync-dismiss" class="btn btn--secondary btn--sm">保留本地版本 Keep Local Copy</button>
       </div>
     </div>
   </div>
 
   <!-- ==================== MAIN FOLIO ==================== -->
   <main id="main-content" class="shell">
-    <!-- DAY FOLIO VIEW: Spacious 2-Column Editorial Layout -->
+    <!-- DAY FOLIO VIEW: Zero-Scroll Split-Pane Cockpit -->
     <div id="day-view-container" class="folio-grid">
-      <!-- PRIMARY COLUMN: Active Day Header + Quick Picks + Route Ledger -->
-      <section class="folio-main" aria-label="Daily schedule">
+      <!-- LEFT / MAIN PANE: Compact Hero + Tabbed Schedule / Dining -->
+      <section class="folio-main" aria-label="每日行程同美食推介 Daily schedule and dining">
         <article id="day-hero-card" class="day-hero"></article>
-
-        <!-- Interactive Day Route Map -->
-        <section id="day-map-card" class="map-card" aria-labelledby="day-map-title">
-          <div class="map-card__head">
-            <div class="map-card__title-group">
-              <h3 id="day-map-title" class="map-card__title">Route Map</h3>
-              <span id="day-map-count" class="mono-stat"></span>
-            </div>
-            <div class="map-card__controls">
-              <button type="button" id="btn-toggle-food-pins" class="btn btn--secondary btn--sm" aria-pressed="false">
-                Show Food Pins
-              </button>
-              <a id="btn-google-route" class="btn btn--secondary btn--sm" href="#" target="_blank" rel="noopener noreferrer">
-                Drive Route &nearr;
-              </a>
-              <button type="button" id="btn-toggle-map" class="btn btn--secondary btn--sm" aria-expanded="true">
-                Hide Map
-              </button>
-            </div>
-          </div>
-          <div id="day-map-body" class="map-card__body">
-            <div id="day-map" class="leaflet-host" role="region" aria-label="Interactive day route map"></div>
-            <div id="day-map-legend" class="map-legend">
-              <span class="legend-item"><span class="legend-dot legend-dot--home"></span> <span id="leg-home">酒店基地 The Marker (Base)</span></span>
-              <span class="legend-item"><span class="legend-dot legend-dot--stop"></span> <span id="leg-stop">行程景點 Planned Stops</span></span>
-              <span class="legend-item"><span class="legend-dot legend-dot--done"></span> <span id="leg-done">已完成 Completed</span></span>
-              <span class="legend-item"><span class="legend-dot legend-dot--food"></span> <span id="leg-food">午/晚餐推介 Lunch / Dinner</span></span>
-            </div>
-          </div>
-        </section>
 
         <!-- Day 6 Christmas Eve Quick-Picks -->
         <section id="day6-quick-picks" class="quick-picks" hidden aria-labelledby="day6-picks-heading">
           <div class="quick-picks__head">
             <div>
-              <h3 id="day6-picks-heading" class="quick-picks__title">Christmas Eve Ideas</h3>
-              <p class="quick-picks__sub">Tap any stamp below to slot it directly into Day 6.</p>
+              <h3 id="day6-picks-heading" class="quick-picks__title">平安夜好去處 Christmas Eve Ideas</h3>
+              <p id="day6-picks-sub" class="quick-picks__sub">撳下面任何一張卡片，即刻加入第 6 日行程。Tap any stamp below to slot it directly into Day 6.</p>
             </div>
           </div>
           <div id="day6-options-grid" class="quick-picks__grid"></div>
         </section>
 
-        <!-- Vertical Route Ledger -->
-        <div id="timeline-container" class="timeline"></div>
+        <!-- Main Tabbar (Desktop: Schedule | Dining; Mobile: Schedule | Map | Dining | Checklist) -->
+        <div class="pane-tabs" role="tablist" aria-label="單日分頁 Day sections" id="main-tablist">
+          <button type="button" role="tab" class="pane-tab" id="tab-btn-schedule" data-main-tab="schedule" aria-selected="true">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <line x1="8" y1="6" x2="21" y2="6" /><line x1="8" y1="12" x2="21" y2="12" /><line x1="8" y1="18" x2="21" y2="18" />
+              <circle cx="4" cy="6" r="1" /><circle cx="4" cy="12" r="1" /><circle cx="4" cy="18" r="1" />
+            </svg>
+            <span class="pane-tab__label" id="tab-lbl-schedule">行程 Schedule</span>
+            <span class="pane-tab__count" id="tab-count-schedule">0</span>
+          </button>
+          <button type="button" role="tab" class="pane-tab pane-tab--mobile-only" id="tab-btn-mobile-map" data-main-tab="map" aria-selected="false">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6" />
+              <line x1="8" y1="2" x2="8" y2="18" /><line x1="16" y1="6" x2="16" y2="22" />
+            </svg>
+            <span class="pane-tab__label" id="tab-lbl-mobile-map">地圖 Map</span>
+          </button>
+          <button type="button" role="tab" class="pane-tab" id="tab-btn-dining" data-main-tab="dining" aria-selected="false">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2" /><path d="M7 2v20" /><path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3zm0 0v7" />
+            </svg>
+            <span class="pane-tab__label" id="tab-lbl-dining">美食 Dining</span>
+            <span class="pane-tab__count" id="tab-count-dining">6</span>
+          </button>
+          <button type="button" role="tab" class="pane-tab pane-tab--mobile-only" id="tab-btn-mobile-checklist" data-main-tab="checklist" aria-selected="false">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <polyline points="9 11 12 14 22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+            </svg>
+            <span class="pane-tab__label" id="tab-lbl-mobile-checklist">清單 Checklist</span>
+            <span class="pane-tab__count" id="tab-count-mobile-checklist">0/6</span>
+          </button>
+        </div>
 
-        <!-- Nearby Lunch & Dinner Recommendations -->
-        <section id="dining-section" class="dining-section" aria-labelledby="dining-heading"></section>
+        <!-- Tab Panel: Schedule -->
+        <div id="panel-schedule" role="tabpanel" aria-labelledby="tab-btn-schedule" class="pane-panel">
+          <div id="timeline-container" class="timeline"></div>
+        </div>
+
+        <!-- Tab Panel: Nearby Dining -->
+        <div id="panel-dining" role="tabpanel" aria-labelledby="tab-btn-dining" class="pane-panel" hidden>
+          <section id="dining-section" class="dining-section" aria-labelledby="dining-heading"></section>
+        </div>
       </section>
 
-      <!-- MARGIN LEDGER: Checklist + Key Logistics -->
-      <aside class="folio-aside" aria-label="Checklist and trip logistics">
-        <section class="paper-card checklist-panel">
-          <div class="paper-card__head">
-            <h2 class="paper-card__title">
-              <svg class="icon icon--eucalyptus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
-                <polyline points="22 4 12 14.01 9 11.01" />
-              </svg>
-              <span id="checklist-heading-text">出發前清單 Pre-Booking Checklist</span>
-            </h2>
-            <span id="checklist-count" class="count-pill">0/6</span>
+      <!-- RIGHT STICKY PANE: Map | Checklist | Base & Wheels -->
+      <aside class="folio-aside" aria-label="地圖、清單及行程資訊 Map, checklist and trip logistics">
+        <div class="pane-tabs pane-tabs--side" role="tablist" aria-label="側欄工具 Side tools" id="side-tablist">
+          <button type="button" role="tab" class="pane-tab" id="tab-btn-side-map" data-side-tab="map" aria-selected="true">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <polygon points="1 6 1 22 8 18 16 22 23 18 23 2 16 6 8 2 1 6" />
+              <line x1="8" y1="2" x2="8" y2="18" /><line x1="16" y1="6" x2="16" y2="22" />
+            </svg>
+            <span class="pane-tab__label" id="tab-lbl-side-map">地圖 Map</span>
+          </button>
+          <button type="button" role="tab" class="pane-tab" id="tab-btn-side-checklist" data-side-tab="checklist" aria-selected="false">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <polyline points="9 11 12 14 22 4" /><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+            </svg>
+            <span class="pane-tab__label" id="tab-lbl-side-checklist">清單 Checklist</span>
+            <span class="pane-tab__count" id="tab-count-side-checklist">0/6</span>
+          </button>
+          <button type="button" role="tab" class="pane-tab" id="tab-btn-side-info" data-side-tab="info" aria-selected="false">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /><polyline points="9 22 9 12 15 12 15 22" />
+            </svg>
+            <span class="pane-tab__label" id="tab-lbl-side-info">住宿 Info</span>
+          </button>
+        </div>
+
+        <!-- Side Panel: Map -->
+        <div id="side-panel-map" role="tabpanel" aria-labelledby="tab-btn-side-map" class="pane-panel">
+          <section id="day-map-card" class="map-card" aria-labelledby="day-map-title">
+            <div class="map-card__head">
+              <div class="map-card__title-group">
+                <h3 id="day-map-title" class="map-card__title">路線地圖 Route Map</h3>
+                <span id="day-map-count" class="mono-stat"></span>
+              </div>
+              <div class="map-card__controls">
+                <button type="button" id="btn-toggle-food-pins" class="btn btn--secondary btn--sm" aria-pressed="false" title="顯示／隱藏餐廳標記 Show/Hide Food Pins">
+                  <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2" /><path d="M7 2v20" /><path d="M21 15V2v0a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3zm0 0v7" />
+                  </svg>
+                  <span id="lbl-food-pins">餐廳 Food</span>
+                </button>
+                <a id="btn-google-route" class="btn btn--secondary btn--sm" href="#" target="_blank" rel="noopener noreferrer" title="喺 Google Maps 開啟駕駛路線 Open driving route in Google Maps">
+                  <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <polygon points="3 11 22 2 13 21 11 13 3 11" />
+                  </svg>
+                  <span id="lbl-google-route">導航 Route</span>
+                </a>
+                <button type="button" id="btn-toggle-map" class="btn btn--icon btn--sm-icon" aria-expanded="true" title="收起／展開地圖 Hide/Show Map" aria-label="收起或展開地圖 Hide or show map">
+                  <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <polyline points="18 15 12 9 6 15" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+            <div id="day-map-body" class="map-card__body">
+              <div id="day-map" class="leaflet-host" role="region" aria-label="每日路線互動地圖 Interactive day route map"></div>
+              <div id="day-map-legend" class="map-legend">
+                <span class="legend-item"><span class="legend-dot legend-dot--home"></span> <span id="leg-home">酒店基地 The Marker (Base)</span></span>
+                <span class="legend-item"><span class="legend-dot legend-dot--stop"></span> <span id="leg-stop">行程景點 Planned Stops</span></span>
+                <span class="legend-item"><span class="legend-dot legend-dot--done"></span> <span id="leg-done">已完成 Completed</span></span>
+                <span class="legend-item"><span class="legend-dot legend-dot--food"></span> <span id="leg-food">午/晚餐推介 Lunch / Dinner</span></span>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <!-- Side Panel: Checklist -->
+        <div id="side-panel-checklist" role="tabpanel" aria-labelledby="tab-btn-side-checklist" class="pane-panel" hidden>
+          <section class="paper-card checklist-panel">
+            <div class="paper-card__head">
+              <h2 class="paper-card__title">
+                <svg class="icon icon--eucalyptus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+                  <polyline points="22 4 12 14.01 9 11.01" />
+                </svg>
+                <span id="checklist-heading-text">出發前清單 Pre-Booking Checklist</span>
+              </h2>
+              <span id="checklist-count" class="count-pill">0/6</span>
+            </div>
+
+            <div class="progress-track" aria-hidden="true">
+              <div id="checklist-progress-bar" class="progress-fill" style="width: 0%"></div>
+            </div>
+
+            <div id="checklist-items" class="checklist-list"></div>
+
+            <form id="add-checklist-form" class="checklist-form">
+              <label for="new-checklist-input" id="new-checklist-label" class="sr-only">新增預訂或執喼項目 Add booking or packing item</label>
+              <input id="new-checklist-input" type="text" placeholder="新增預訂或執喼項目 Add booking or packing item..." autocomplete="off" />
+              <button type="submit" id="btn-add-checklist" class="btn btn--secondary btn--sm">新增 Add</button>
+            </form>
+          </section>
+        </div>
+
+        <!-- Side Panel: Base Camp & Wheels -->
+        <div id="side-panel-info" role="tabpanel" aria-labelledby="tab-btn-side-info" class="pane-panel" hidden>
+          <section class="paper-card">
+            <div class="paper-card__head">
+              <h2 class="paper-card__eyebrow" id="logistics-heading-text">住宿及租車 Base Camp &amp; Wheels</h2>
+            </div>
+            <div id="logistics-stack" class="logistics-stack"></div>
+          </section>
+
+          <div class="utility-row">
+            <span id="save-status" class="utility-row__status">已儲存於本機 Saved locally</span>
+            <button type="button" id="btn-reset-open" class="text-btn text-btn--danger">重設預設行程 Reset Default</button>
           </div>
-
-          <div class="progress-track" aria-hidden="true">
-            <div id="checklist-progress-bar" class="progress-fill" style="width: 0%"></div>
-          </div>
-
-          <div id="checklist-items" class="checklist-list"></div>
-
-          <form id="add-checklist-form" class="checklist-form">
-            <label for="new-checklist-input" class="sr-only">Add booking or packing item</label>
-            <input id="new-checklist-input" type="text" placeholder="Add booking or packing item..." autocomplete="off" />
-            <button type="submit" class="btn btn--secondary btn--sm">Add</button>
-          </form>
-        </section>
-
-        <section class="paper-card">
-          <div class="paper-card__head">
-            <h2 class="paper-card__eyebrow" id="logistics-heading-text">住宿及租車 Base Camp &amp; Wheels</h2>
-          </div>
-          <div id="logistics-stack" class="logistics-stack"></div>
-        </section>
-
-        <div class="utility-row">
-          <span id="save-status" class="utility-row__status">Saved locally</span>
-          <button type="button" id="btn-reset-open" class="text-btn text-btn--danger">重設預設行程 Reset Default</button>
         </div>
       </aside>
     </div>
@@ -226,7 +308,7 @@
           </div>
         </div>
         <div class="map-card__body">
-          <div id="week-map" class="leaflet-host leaflet-host--week" role="region" aria-label="7-day Melbourne overview map"></div>
+          <div id="week-map" class="leaflet-host leaflet-host--week" role="region" aria-label="7日墨爾本路線總覽地圖 7-day Melbourne overview map"></div>
         </div>
       </section>
       <div id="week-board-grid" class="week-grid"></div>
@@ -237,8 +319,8 @@
   <dialog id="activity-dialog" aria-labelledby="activity-dialog-title" closedby="any">
     <div class="dialog-shell">
       <div class="dialog-head">
-        <h1 id="activity-dialog-title" class="dialog-title">Add Activity</h1>
-        <button type="button" class="btn btn--icon dialog-close" data-close-dialog="activity-dialog" aria-label="Close dialog">
+        <h1 id="activity-dialog-title" class="dialog-title">新增行程站點 Add Activity</h1>
+        <button type="button" class="btn btn--icon dialog-close" data-close-dialog="activity-dialog" aria-label="關閉視窗 Close dialog">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <line x1="18" y1="6" x2="6" y2="18" />
             <line x1="6" y1="6" x2="18" y2="18" />
@@ -250,50 +332,50 @@
         <input type="hidden" id="form-item-id" />
         <div class="field-row">
           <div class="field">
-            <label for="form-day-index">Day</label>
+            <label for="form-day-index" id="lbl-form-day">日數 Day</label>
             <select id="form-day-index"></select>
           </div>
           <div class="field">
-            <label for="form-category">Category</label>
+            <label for="form-category" id="lbl-form-category">類別 Category</label>
             <select id="form-category">
-              <option value="sightseeing">Sightseeing</option>
-              <option value="wildlife">Wildlife &amp; Nature</option>
-              <option value="drive">Drive &amp; Transit</option>
-              <option value="food">Food &amp; Dining</option>
-              <option value="market">Market &amp; Shop</option>
-              <option value="stay">Hotel &amp; Logistics</option>
+              <option value="sightseeing">觀光景點 Sightseeing</option>
+              <option value="wildlife">野生動物與自然 Wildlife &amp; Nature</option>
+              <option value="drive">自駕與交通 Drive &amp; Transit</option>
+              <option value="food">美食餐飲 Food &amp; Dining</option>
+              <option value="market">市集與購物 Market &amp; Shop</option>
+              <option value="stay">酒店與安排 Hotel &amp; Logistics</option>
             </select>
           </div>
         </div>
 
         <div class="field">
-          <label for="form-time">Time Slot</label>
-          <input id="form-time" type="text" required autofocus placeholder="e.g., 10:00 AM – 11:30 AM" />
+          <label for="form-time" id="lbl-form-time">時段 Time Slot</label>
+          <input id="form-time" type="text" required autofocus placeholder="例如 e.g., 10:00 AM – 11:30 AM" />
         </div>
 
         <div class="field">
-          <label for="form-title">Activity Title</label>
-          <input id="form-title" type="text" required placeholder="e.g., Brunch at Hardware Société" />
+          <label for="form-title" id="lbl-form-title">活動名稱 Activity Title</label>
+          <input id="form-title" type="text" required placeholder="例如 e.g., Hardware Société 早午餐" />
         </div>
 
         <div class="field">
-          <label for="form-desc">Details / Notes</label>
-          <textarea id="form-desc" rows="2" placeholder="Opening hours, directions, or reminders..."></textarea>
+          <label for="form-desc" id="lbl-form-desc">詳情／備註 Details / Notes</label>
+          <textarea id="form-desc" rows="2" placeholder="營業時間、交通路線或注意事項... Opening hours, directions, or reminders..."></textarea>
         </div>
 
         <div class="field">
-          <label for="form-tip">Field Note / Tip (Optional)</label>
-          <input id="form-tip" type="text" placeholder="e.g., Pre-book online or bring a jacket" />
+          <label for="form-tip" id="lbl-form-tip">貼士（可選）Field Note / Tip (Optional)</label>
+          <input id="form-tip" type="text" placeholder="例如 e.g., 網上預訂或帶外套 Pre-book online or bring a jacket" />
         </div>
 
         <div class="field">
-          <label for="form-map">Google Maps Location (Optional)</label>
-          <input id="form-map" type="text" placeholder="e.g., Queen Victoria Market Melbourne" />
+          <label for="form-map" id="lbl-form-map">Google Maps 地點（可選）Google Maps Location (Optional)</label>
+          <input id="form-map" type="text" placeholder="例如 e.g., Queen Victoria Market Melbourne" />
         </div>
 
         <div class="dialog-foot">
-          <button type="button" class="btn btn--secondary" data-close-dialog="activity-dialog">Cancel</button>
-          <button type="submit" class="btn btn--primary">Save Activity</button>
+          <button type="button" id="btn-activity-cancel" class="btn btn--secondary" data-close-dialog="activity-dialog">取消 Cancel</button>
+          <button type="submit" id="btn-activity-save" class="btn btn--primary">儲存活動 Save Activity</button>
         </div>
       </form>
     </div>
@@ -302,8 +384,8 @@
   <dialog id="share-dialog" aria-labelledby="share-dialog-title" closedby="any">
     <div class="dialog-shell">
       <div class="dialog-head">
-        <h1 id="share-dialog-title" class="dialog-title">Share &amp; Export Trip</h1>
-        <button type="button" class="btn btn--icon dialog-close" data-close-dialog="share-dialog" aria-label="Close dialog">
+        <h1 id="share-dialog-title" class="dialog-title">分享及匯出行程 Share &amp; Export Trip</h1>
+        <button type="button" class="btn btn--icon dialog-close" data-close-dialog="share-dialog" aria-label="關閉視窗 Close dialog">
           <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
             <line x1="18" y1="6" x2="6" y2="18" />
             <line x1="6" y1="6" x2="18" y2="18" />
@@ -312,8 +394,8 @@
       </div>
 
       <div class="dialog-body share-body">
-        <p class="share-intro">
-          Everyone visiting the live page gets the baseline itinerary from GitHub. Copy a Shareable Link after editing to send your exact stops and checkmarks to travel companions.
+        <p id="share-dialog-intro" class="share-intro">
+          每位瀏覽網頁嘅旅伴都會睇到預設行程。修改完之後可以複製「分享連結」，將你最新嘅景點同剔選進度傳俾旅伴。Everyone visiting the live page gets the baseline itinerary. Copy a Shareable Link after editing to send your exact stops and checkmarks to travel companions.
         </p>
 
         <div class="share-actions">
@@ -325,8 +407,8 @@
               </svg>
             </div>
             <div>
-              <strong>Copy Shareable Link</strong>
-              <span>Encodes your custom edits &amp; checkmarks into the URL</span>
+              <strong id="lbl-share-link-title">複製分享連結 Copy Shareable Link</strong>
+              <span id="lbl-share-link-sub">將自訂修改同完成進度編碼入網址 Encodes your custom edits &amp; checkmarks into the URL</span>
             </div>
           </button>
 
@@ -338,8 +420,8 @@
               </svg>
             </div>
             <div>
-              <strong>Copy Markdown Summary</strong>
-              <span>Paste cleanly into Notes, WhatsApp, or Notion</span>
+              <strong id="lbl-share-md-title">複製 Markdown 摘要 Copy Markdown Summary</strong>
+              <span id="lbl-share-md-sub">方便貼入備忘錄、WhatsApp 或 Notion Paste cleanly into Notes, WhatsApp, or Notion</span>
             </div>
           </button>
 
@@ -352,15 +434,15 @@
               </svg>
             </div>
             <div>
-              <strong>Print / Save PDF Field Sheet</strong>
-              <span>Clean printable itinerary with logistics &amp; checklist</span>
+              <strong id="lbl-share-print-title">列印／儲存 PDF 行程表 Print / Save PDF Field Sheet</strong>
+              <span id="lbl-share-print-sub">整潔列印版行程，連同住宿交通與清單 Clean printable itinerary with logistics &amp; checklist</span>
             </div>
           </button>
 
           <div class="share-split">
-            <button type="button" id="btn-export-json" class="btn btn--secondary">Export JSON</button>
+            <button type="button" id="btn-export-json" class="btn btn--secondary">匯出 JSON Export JSON</button>
             <label class="btn btn--secondary file-label">
-              Import JSON
+              <span id="lbl-import-json">匯入 JSON Import JSON</span>
               <input id="input-import-json" type="file" accept="application/json,.json" class="sr-only" />
             </label>
           </div>
@@ -372,28 +454,28 @@
   <dialog id="reset-dialog" aria-labelledby="reset-dialog-title" closedby="any">
     <div class="dialog-shell dialog-shell--sm">
       <div class="dialog-head">
-        <h1 id="reset-dialog-title" class="dialog-title">Reset to Default Itinerary?</h1>
+        <h1 id="reset-dialog-title" class="dialog-title">重設為預設行程？Reset to Default Itinerary?</h1>
       </div>
       <div class="dialog-body">
-        <p class="share-intro">
-          This restores the default 7-day Melbourne schedule and checklist, clearing custom edits saved in this browser.
+        <p id="reset-dialog-intro" class="share-intro">
+          此操作會還原預設 7 日墨爾本行程及出發清單，並清除此瀏覽器內嘅自訂修改。This restores the default 7-day Melbourne schedule and checklist, clearing custom edits saved in this browser.
         </p>
         <div class="dialog-foot">
-          <button type="button" class="btn btn--secondary" data-close-dialog="reset-dialog" autofocus>Cancel</button>
-          <button type="button" id="btn-confirm-reset" class="btn btn--danger">Yes, Reset</button>
+          <button type="button" id="btn-reset-cancel" class="btn btn--secondary" data-close-dialog="reset-dialog" autofocus>取消 Cancel</button>
+          <button type="button" id="btn-confirm-reset" class="btn btn--danger">確認重設 Yes, Reset</button>
         </div>
       </div>
     </div>
   </dialog>
 
   <!-- ==================== ACCESSIBLE POPOVER TOAST REGION ==================== -->
-  <div class="toast-region" role="region" aria-label="Notifications">
+  <div class="toast-region" role="region" aria-label="通知 Notifications">
     <div id="toast-popover" popover="manual" class="toast">
       <svg class="toast__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <polyline points="20 6 9 17 4 12" />
       </svg>
-      <span id="toast-message" class="toast__msg">Saved</span>
-      <button type="button" id="toast-close-btn" class="toast__close" popovertarget="toast-popover" popovertargetaction="hide" aria-label="Dismiss notification">
+      <span id="toast-message" class="toast__msg">已儲存 Saved</span>
+      <button type="button" id="toast-close-btn" class="toast__close" popovertarget="toast-popover" popovertargetaction="hide" aria-label="關閉通知 Dismiss notification">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
           <line x1="18" y1="6" x2="6" y2="18" />
           <line x1="6" y1="6" x2="18" y2="18" />
@@ -402,7 +484,7 @@
     </div>
   </div>
 
-  <p class="sr-only">Notifications</p>
+  <p id="sr-notifications-label" class="sr-only">通知 Notifications</p>
   <div id="sr-announcer" aria-live="polite" class="sr-only"></div>
 
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin="" defer></script>

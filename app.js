@@ -8,55 +8,261 @@
 const STORAGE_KEY = 'melbourne_trip_planner_2026_v2';
 const LEGACY_STORAGE_KEY = 'melbourne_trip_planner_2026_v1';
 const THEME_STORAGE_KEY = 'melbourne_theme';
-const LANG_STORAGE_KEY = 'melbourne_lang';
+const WEATHER_CACHE_KEY = 'melbourne_weather_v1';
+const WEATHER_TTL_MS = 30 * 60 * 1000;
+const WEATHER_BATCH_URL = 'https://api.open-meteo.com/v1/forecast?latitude=-37.8136,-37.9219,-37.9096,-38.4806&longitude=144.9631,144.6645,145.3547,145.2398&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Australia%2FMelbourne&forecast_days=14';
+const WEATHER_LOC_INDEX = { 1: 0, 2: 0, 3: 1, 4: 2, 5: 3, 6: 0, 7: 0 };
 
-let langMode = (() => {
-  try {
-    const v = localStorage.getItem(LANG_STORAGE_KEY);
-    if (v === 'zh' || v === 'en' || v === 'both') return v;
-  } catch (_) {}
-  return 'both';
-})();
+let weatherByDayNum = {};
+
+let activeMainTab = 'schedule'; // 'schedule' | 'dining' (plus 'map' | 'checklist' on mobile <1040px)
+let activeSideTab = 'map';      // 'map' | 'checklist' | 'info' (desktop >=1040px)
+
+function isDesktopCockpit() {
+  return window.matchMedia('(min-width: 1040px)').matches;
+}
+
+function renderCockpitTabs() {
+  const desktop = isDesktopCockpit();
+  const day = state.days[state.selectedDay];
+  const stopCount = day ? day.items.length : 0;
+  const dining = day ? getDiningForDay(day, state.selectedDay) : { lunch: [], dinner: [] };
+  const diningCount = (dining.lunch?.length || 0) + (dining.dinner?.length || 0);
+  const cDone = state.checklist.filter((c) => c.done).length;
+  const cTotal = state.checklist.length;
+
+  const setText = (id, txt) => {
+    const el = document.getElementById(id);
+    if (el) el.textContent = txt;
+  };
+  setText('tab-lbl-schedule', uiLabel('tabSchedule', 'Schedule'));
+  setText('tab-lbl-dining', uiLabel('tabDining', 'Dining'));
+  setText('tab-lbl-mobile-map', uiLabel('tabMap', 'Map'));
+  setText('tab-lbl-mobile-checklist', uiLabel('tabChecklistShort', 'Checklist'));
+  setText('tab-lbl-side-map', uiLabel('tabMap', 'Map'));
+  setText('tab-lbl-side-checklist', uiLabel('tabChecklist', 'Checklist'));
+  setText('tab-lbl-side-info', uiLabel('tabInfo', 'Base & Car'));
+
+  setText('tab-count-schedule', String(stopCount));
+  setText('tab-count-dining', String(diningCount));
+  setText('tab-count-side-checklist', `${cDone}/${cTotal}`);
+  setText('tab-count-mobile-checklist', `${cDone}/${cTotal}`);
+
+  // If resized from mobile -> desktop while on a mobile-only tab, normalize activeMainTab
+  if (desktop && (activeMainTab === 'map' || activeMainTab === 'checklist')) {
+    activeMainTab = 'schedule';
+  }
+
+  document.querySelectorAll('[data-main-tab]').forEach((btn) => {
+    btn.setAttribute('aria-selected', String(btn.dataset.mainTab === activeMainTab));
+  });
+  document.querySelectorAll('[data-side-tab]').forEach((btn) => {
+    btn.setAttribute('aria-selected', String(btn.dataset.sideTab === activeSideTab));
+  });
+
+  const panelSchedule = document.getElementById('panel-schedule');
+  const panelDining = document.getElementById('panel-dining');
+  const sideMap = document.getElementById('side-panel-map');
+  const sideChecklist = document.getElementById('side-panel-checklist');
+  const sideInfo = document.getElementById('side-panel-info');
+
+  const prevMapHidden = sideMap?.hidden;
+
+  if (desktop) {
+    if (panelSchedule) panelSchedule.hidden = activeMainTab !== 'schedule';
+    if (panelDining) panelDining.hidden = activeMainTab !== 'dining';
+    if (sideMap) sideMap.hidden = activeSideTab !== 'map';
+    if (sideChecklist) sideChecklist.hidden = activeSideTab !== 'checklist';
+    if (sideInfo) sideInfo.hidden = activeSideTab !== 'info';
+  } else {
+    if (panelSchedule) panelSchedule.hidden = activeMainTab !== 'schedule';
+    if (panelDining) panelDining.hidden = activeMainTab !== 'dining';
+    if (sideMap) sideMap.hidden = activeMainTab !== 'map';
+    if (sideChecklist) sideChecklist.hidden = activeMainTab !== 'checklist';
+    if (sideInfo) sideInfo.hidden = activeMainTab !== 'checklist';
+  }
+
+  const nowMapVisible = sideMap && !sideMap.hidden && state.viewMode !== 'week';
+  if (nowMapVisible && prevMapHidden) {
+    requestAnimationFrame(() => renderDayMap());
+  }
+}
 
 function getZh() {
-  return window.MELBOURNE_ZH || { ui: {}, categories: {}, meta: {}, days: {}, stops: {}, day6Options: [], checklist: {}, dining: {} };
+  return window.MELBOURNE_ZH || {
+    ui: {},
+    times: {},
+    monthsShort: {},
+    toasts: {},
+    categories: {},
+    meta: {},
+    days: {},
+    stops: {},
+    day6Options: [],
+    checklist: {},
+    dining: {}
+  };
+}
+
+function interpolateLabel(template, vars) {
+  let out = template || '';
+  if (!vars) return out;
+  Object.entries(vars).forEach(([k, v]) => {
+    out = out.replaceAll(`{${k}}`, String(v));
+  });
+  return out;
 }
 
 function uiLabel(key, enFallback, vars = null) {
-  let zhStr = getZh().ui?.[key] || '';
-  let enStr = enFallback || '';
-  if (vars) {
-    Object.entries(vars).forEach(([k, v]) => {
-      zhStr = zhStr.replace(`{${k}}`, String(v));
-      enStr = enStr.replace(`{${k}}`, String(v));
-    });
-  }
-  if (langMode === 'en') return enStr;
-  if (langMode === 'zh') return zhStr || enStr;
-  return zhStr && zhStr !== enStr ? `${zhStr} ${enStr}` : enStr;
+  const zhStr = interpolateLabel(getZh().ui?.[key] || '', vars);
+  const enStr = interpolateLabel(enFallback || '', vars);
+  return zhStr && zhStr !== enStr ? `${zhStr} ${enStr}` : (zhStr || enStr);
+}
+
+function toastLabel(key, enFallback, vars = null) {
+  const zhStr = interpolateLabel(getZh().toasts?.[key] || '', vars);
+  const enStr = interpolateLabel(enFallback || '', vars);
+  return zhStr && zhStr !== enStr ? `${zhStr} ${enStr}` : (zhStr || enStr);
+}
+
+function biText(en, zh) {
+  const e = en || '';
+  const z = zh || '';
+  if (!z) return e;
+  if (!e || z === e) return z;
+  return `${z} ${e}`;
 }
 
 function biInline(en, zh) {
   const e = escapeHtml(en || '');
   const z = escapeHtml(zh || '');
-  if (langMode === 'en' || !z) return e;
-  if (langMode === 'zh') return z;
+  if (!z) return e;
+  if (!e || z === e) return z;
   return `${z} <span class="bi-inline-en">&bull; ${e}</span>`;
 }
 
 function biStack(en, zh) {
   const e = escapeHtml(en || '');
   const z = escapeHtml(zh || '');
-  if (langMode === 'en' || !z) return e;
-  if (langMode === 'zh') return z;
+  if (!z) return e;
+  if (!e || z === e) return z;
   return `<span class="bi-zh">${z}</span><span class="bi-en">${e}</span>`;
 }
 
-function setLangMode(next) {
-  if (next !== 'both' && next !== 'zh' && next !== 'en') return;
-  langMode = next;
-  try { localStorage.setItem(LANG_STORAGE_KEY, next); } catch (_) {}
-  renderAll();
+function biTime(timeStr) {
+  const t = timeStr || '';
+  const zhT = getZh().times?.[t];
+  return zhT && zhT !== t ? `${zhT} ${t}` : t;
+}
+
+function formatBilingualDate(day, style = 'short') {
+  if (!day) return '';
+  const zh = getZh();
+  const dayZh = zh.days?.[day.id];
+  const wkZh = dayZh?.weekday || '';
+  const wkEn = day.weekday || '';
+  const dateShort = day.dateShort || '';
+  const [mAbbr, dNum] = dateShort.split(/\s+/);
+  const mZh = zh.monthsShort?.[mAbbr];
+  const dateZh = mZh && dNum ? `${mZh}${dNum}日` : dateShort;
+  const dateCompact = dateShort.replace(/^Dec\s+/, '12/');
+
+  if (style === 'ribbon') {
+    return `${wkZh ? `${wkZh} ` : ''}${wkEn} ${dateCompact}`.trim();
+  }
+  if (style === 'dateOnly') {
+    return dateZh && dateZh !== dateShort ? `${dateZh} ${dateShort}` : dateShort;
+  }
+  const wkCombined = wkZh && wkZh !== wkEn ? `${wkZh} ${wkEn}` : wkEn;
+  const dateCombined = dateZh && dateZh !== dateShort ? `${dateZh} ${dateShort}` : dateShort;
+  return `${wkCombined} • ${dateCombined}`;
+}
+
+function getWeatherIconSvg(code) {
+  const base = 'class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"';
+  if (code === 0) {
+    return `<svg ${base}><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>`;
+  }
+  if (code >= 1 && code <= 3) {
+    return `<svg ${base}><path d="M17.5 19H9a5 5 0 1 1 .9-9.92 6 6 0 0 1 11.45 2.42A4 4 0 0 1 17.5 19z"/></svg>`;
+  }
+  if (code === 45 || code === 48) {
+    return `<svg ${base}><path d="M4 14h16M6 18h12M3 10h18M7 6h10"/></svg>`;
+  }
+  if ((code >= 51 && code <= 67) || (code >= 80 && code <= 82)) {
+    return `<svg ${base}><path d="M16 13v8M8 13v8M12 15v8M20 16.58A5 5 0 0 0 18 7h-1.26A8 8 0 1 0 4 15.25"/></svg>`;
+  }
+  if (code >= 95 && code <= 99) {
+    return `<svg ${base}><path d="M19 16.9A5 5 0 0 0 18 7h-1.26a8 8 0 1 0-11.62 9"/><polyline points="13 11 9 17 15 17 11 23"/></svg>`;
+  }
+  return `<svg ${base}><path d="M17.5 19H9a5 5 0 1 1 .9-9.92 6 6 0 0 1 11.45 2.42A4 4 0 0 1 17.5 19z"/></svg>`;
+}
+
+function renderWeatherPillHtml(dayNum, variant = 'hero') {
+  const w = weatherByDayNum[dayNum];
+  if (!w) return '';
+  const svg = getWeatherIconSvg(w.code);
+  if (variant === 'ribbon') {
+    return `<span class="weather-pill weather-pill--ribbon">${svg}<span>${w.max}&deg;</span></span>`;
+  }
+  const cls = variant === 'week' ? 'weather-pill weather-pill--week' : 'weather-pill';
+  return `<span class="${cls}">${svg}<span>${w.min}&ndash;${w.max}&deg;C &middot; ${w.rain}%</span></span>`;
+}
+
+async function fetchTripWeather() {
+  try {
+    const cachedRaw = sessionStorage.getItem(WEATHER_CACHE_KEY);
+    if (cachedRaw) {
+      const cached = JSON.parse(cachedRaw);
+      if (cached && Number.isFinite(cached.ts) && (Date.now() - cached.ts) < WEATHER_TTL_MS && cached.byDay) {
+        weatherByDayNum = cached.byDay;
+        renderDayNavs();
+        renderActiveDay();
+        renderWeekBoard();
+        return;
+      }
+    }
+  } catch (_) {}
+
+  try {
+    const res = await fetch(WEATHER_BATCH_URL);
+    if (!res.ok) return;
+    const data = await res.json();
+    const list = Array.isArray(data) ? data : [data];
+    const next = {};
+
+    state.days.forEach((day) => {
+      const locIdx = WEATHER_LOC_INDEX[day.dayNum] ?? 0;
+      const daily = list[locIdx]?.daily;
+      if (!daily || !Array.isArray(daily.time)) return;
+      const targetDate = `2026-12-${String(18 + day.dayNum).padStart(2, '0')}`;
+      const idx = daily.time.indexOf(targetDate);
+      if (idx === -1) return;
+
+      const code = Number(daily.weather_code?.[idx]);
+      const max = Math.round(Number(daily.temperature_2m_max?.[idx]));
+      const min = Math.round(Number(daily.temperature_2m_min?.[idx]));
+      const rain = Math.round(Number(daily.precipitation_probability_max?.[idx] ?? 0));
+      if (!Number.isFinite(max) || !Number.isFinite(min)) return;
+
+      next[day.dayNum] = {
+        code: Number.isFinite(code) ? code : 0,
+        min,
+        max,
+        rain: Number.isFinite(rain) ? rain : 0
+      };
+    });
+
+    if (Object.keys(next).length === 0) return;
+    weatherByDayNum = next;
+    try {
+      sessionStorage.setItem(WEATHER_CACHE_KEY, JSON.stringify({ ts: Date.now(), byDay: next }));
+    } catch (_) {}
+
+    renderDayNavs();
+    renderActiveDay();
+    renderWeekBoard();
+  } catch (_) {}
 }
 
 const CATEGORIES = {
@@ -653,10 +859,25 @@ const routeCache = new Map();
 
 function formatDriveDuration(totalMinutes) {
   const mins = Math.max(1, Math.round(totalMinutes));
-  if (mins < 60) return `${mins} min`;
+  const ui = getZh().ui || {};
+  if (mins < 60) {
+    return {
+      zh: interpolateLabel(ui.durMin || '{m} 分鐘', { m: mins }),
+      en: `${mins} min`
+    };
+  }
   const h = Math.floor(mins / 60);
   const m = mins % 60;
-  return m === 0 ? `${h}h` : `${h}h ${m}m`;
+  if (m === 0) {
+    return {
+      zh: interpolateLabel(ui.durHour || '{h} 小時', { h }),
+      en: `${h}h`
+    };
+  }
+  return {
+    zh: interpolateLabel(ui.durHourMin || '{h} 小時 {m} 分', { h, m }),
+    en: `${h}h ${m}m`
+  };
 }
 
 function getHomeCoords() {
@@ -822,7 +1043,7 @@ function ensureLeafletMap(containerId, existingMap) {
   const container = document.getElementById(containerId);
   if (!container) return null;
   if (typeof window.L === 'undefined') {
-    container.innerHTML = '<div class="map-fallback"><p>Interactive map tiles are offline right now. Use <strong>Drive Route &nearr;</strong> above or <strong>Open in Maps</strong> on any stop.</p></div>';
+    container.innerHTML = `<div class="map-fallback"><p>${escapeHtml(uiLabel('mapOffline', 'Interactive map tiles are offline right now. Use Drive Route above or Open in Maps on any stop.'))}</p></div>`;
     return null;
   }
   if (existingMap) return existingMap;
@@ -863,32 +1084,35 @@ function renderDayMap() {
   const foodToggleBtn = document.getElementById('btn-toggle-food-pins');
 
   const zh = getZh();
+  const routeLabelEl = document.getElementById('lbl-google-route');
+  const foodLabelEl = document.getElementById('lbl-food-pins');
   if (titleEl) titleEl.innerHTML = biInline(`Day ${day.dayNum} Route Map`, `第 ${day.dayNum} 日${zh.ui.routeMap || '路線圖'}`);
   if (routeBtn) {
     routeBtn.href = buildGoogleRouteUrl(day, dayIdx);
-    routeBtn.innerHTML = `${escapeHtml(uiLabel('driveRoute', 'Drive Route'))} &nearr;`;
+    routeBtn.title = uiLabel('driveRoute', 'Open driving route in Google Maps');
+    if (routeLabelEl) routeLabelEl.textContent = uiLabel('routeBtn', 'Route');
   }
   if (foodToggleBtn) {
     foodToggleBtn.setAttribute('aria-pressed', String(showFoodPins));
-    foodToggleBtn.textContent = showFoodPins
-      ? uiLabel('hideFoodPins', 'Hide Food Pins')
-      : uiLabel('showFoodPins', 'Show Food Pins');
+    foodToggleBtn.title = showFoodPins ? uiLabel('hideFoodPins', 'Hide Food Pins') : uiLabel('showFoodPins', 'Show Food Pins');
+    if (foodLabelEl) {
+      foodLabelEl.textContent = showFoodPins ? uiLabel('hideFoodBtn', 'Hide Food') : uiLabel('foodBtn', 'Food');
+    }
   }
   if (bodyEl && toggleMapBtn) {
     bodyEl.hidden = mapCollapsed;
     toggleMapBtn.setAttribute('aria-expanded', String(!mapCollapsed));
-    toggleMapBtn.textContent = mapCollapsed
-      ? uiLabel('showMap', 'Show Map')
-      : uiLabel('hideMap', 'Hide Map');
+    toggleMapBtn.title = mapCollapsed ? uiLabel('showMap', 'Show Map') : uiLabel('hideMap', 'Hide Map');
+    toggleMapBtn.setAttribute('aria-label', toggleMapBtn.title);
   }
 
   const { mappedStops, waypoints, legStopTargets } = getDayRouteWaypoints(day, dayIdx);
 
   if (countEl) {
-    countEl.textContent = `${mappedStops.length} mapped ${mappedStops.length === 1 ? 'stop' : 'stops'}`;
+    countEl.textContent = uiLabel('mappedStops', `${mappedStops.length} mapped ${mappedStops.length === 1 ? 'stop' : 'stops'}`, { n: mappedStops.length });
   }
 
-  if (mapCollapsed || state.viewMode === 'week') return;
+  if (mapCollapsed || state.viewMode === 'week' || document.getElementById('side-panel-map')?.hidden) return;
 
   dayMapInstance = ensureLeafletMap('day-map', dayMapInstance);
   if (!dayMapInstance) return;
@@ -939,11 +1163,12 @@ function renderDayMap() {
       ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(item.map)}`
       : `https://www.google.com/maps/search/?api=1&query=${coords.lat},${coords.lng}`;
     const stopZh = zh.stops?.[item.id];
-    const legPrefix = langMode === 'zh' ? '車程分段' : (langMode === 'en' ? 'Drive leg' : '車程 Leg');
+    const dur = legInfo ? formatDriveDuration(legInfo.durationMin) : null;
+    const durText = dur ? `${dur.zh} (${dur.en})` : '';
     return `
-      <div class="map-popup__kicker">STOP ${idx + 1} &bull; ${escapeHtml(item.time)}</div>
+      <div class="map-popup__kicker">${escapeHtml(uiLabel('stopPrefix', `Stop ${idx + 1}`, { n: idx + 1 }))} &bull; ${escapeHtml(biTime(item.time))}</div>
       <div class="map-popup__title">${biInline(item.title, stopZh?.title)}</div>
-      ${legInfo ? `<div class="map-popup__leg">${legPrefix}: ${legInfo.distanceKm} km &bull; ${formatDriveDuration(legInfo.durationMin)}</div>` : ''}
+      ${legInfo ? `<div class="map-popup__leg">${escapeHtml(uiLabel('driveLeg', 'Drive leg'))}: ${legInfo.distanceKm} km &bull; ${escapeHtml(durText)}</div>` : ''}
       ${item.desc ? `<div class="map-popup__note">${biStack(item.desc, stopZh?.desc)}</div>` : ''}
       <div class="map-popup__actions">
         <a class="map-link" href="${escapeHtml(mapUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(uiLabel('openInMaps', 'Open in Maps'))} &nearr;</a>
@@ -978,9 +1203,7 @@ function renderDayMap() {
 
         const mapUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(spot.map || spot.name)}`;
         const spotZh = zh.dining?.[spot.name];
-        const mealLabel = mealKey === 'lunch'
-          ? (langMode === 'zh' ? '午餐' : (langMode === 'en' ? 'LUNCH' : '午餐 LUNCH'))
-          : (langMode === 'zh' ? '晚餐' : (langMode === 'en' ? 'DINNER' : '晚餐 DINNER'));
+        const mealLabel = escapeHtml(biTime(mealKey === 'lunch' ? 'Lunch' : 'Dinner'));
         const popupEl = document.createElement('div');
         popupEl.innerHTML = `
           <div class="map-popup__kicker">${mealLabel} &bull; ${biInline(spot.area, spotZh?.area)}</div>
@@ -1013,7 +1236,7 @@ function renderDayMap() {
   if (waypoints.length > 1) {
     const reqId = ++dayRouteRequestId;
     if (countEl) {
-      countEl.textContent = `${mappedStops.length} stops • loading road route...`;
+      countEl.textContent = uiLabel('stopsLoadingRoad', `${mappedStops.length} stops • loading road route...`, { n: mappedStops.length });
     }
     fetchDrivingRoute(waypoints)
       .then((route) => {
@@ -1022,7 +1245,14 @@ function renderDayMap() {
         drawRoadPolyline(dayRouteLayer, route.coords, '#b54826', false);
 
         if (countEl) {
-          countEl.textContent = `${mappedStops.length} stops • ${route.distanceKm} km • ${formatDriveDuration(route.durationMin)} drive`;
+          const dur = formatDriveDuration(route.durationMin);
+          const zhSum = interpolateLabel(zh.ui?.stopsRouteSummary || '{n} 站 • {km} km • {dur}車程', {
+            n: mappedStops.length,
+            km: route.distanceKm,
+            dur: dur.zh
+          });
+          const enSum = `${mappedStops.length} ${mappedStops.length === 1 ? 'stop' : 'stops'} • ${route.distanceKm} km • ${dur.en} drive`;
+          countEl.textContent = `${zhSum} • ${enSum}`;
         }
 
         // Attach per-leg distance & drive time to each stop marker popup
@@ -1038,7 +1268,7 @@ function renderDayMap() {
       })
       .catch(() => {
         if (reqId === dayRouteRequestId && countEl) {
-          countEl.textContent = `${mappedStops.length} mapped stops`;
+          countEl.textContent = uiLabel('mappedStops', `${mappedStops.length} mapped ${mappedStops.length === 1 ? 'stop' : 'stops'}`, { n: mappedStops.length });
         }
       });
   }
@@ -1091,7 +1321,7 @@ function renderWeekMap() {
       const dayZh = getZh().days?.[day.id];
       const popupEl = document.createElement('div');
       popupEl.innerHTML = `
-        <div class="map-popup__kicker">${langMode === 'zh' ? `第 ${day.dayNum} 日` : `DAY ${day.dayNum}`} &bull; ${escapeHtml(day.dateShort)}</div>
+        <div class="map-popup__kicker">${escapeHtml(uiLabel('dayPrefix', `Day ${day.dayNum}`, { n: day.dayNum }))} &bull; ${escapeHtml(formatBilingualDate(day, 'dateOnly'))}</div>
         <div class="map-popup__title">${biInline(day.title, dayZh?.title)}</div>
         <div class="map-popup__actions">
           <button type="button" class="text-btn js-jump-day">${escapeHtml(uiLabel('openDay', `Open Day ${day.dayNum}`))} &rarr;</button>
@@ -1129,19 +1359,34 @@ function renderWeekMap() {
 }
 
 function focusStopOnMap(stopId) {
+  if (isDesktopCockpit()) {
+    activeSideTab = 'map';
+  } else {
+    activeMainTab = 'map';
+  }
   if (mapCollapsed) {
     mapCollapsed = false;
     try { localStorage.setItem('melbourne_map_collapsed', '0'); } catch (_) {}
-    renderDayMap();
   }
-  const marker = stopMarkersById.get(stopId);
-  if (!marker || !dayMapInstance) return;
-  document.getElementById('day-map-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  dayMapInstance.flyTo(marker.getLatLng(), Math.max(dayMapInstance.getZoom(), 14), { duration: 0.5 });
-  setTimeout(() => marker.openPopup(), 250);
+  renderCockpitTabs();
+  renderDayMap();
+  requestAnimationFrame(() => {
+    const marker = stopMarkersById.get(stopId);
+    if (!marker || !dayMapInstance) return;
+    if (!isDesktopCockpit()) {
+      document.getElementById('day-map-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+    dayMapInstance.flyTo(marker.getLatLng(), Math.max(dayMapInstance.getZoom(), 14), { duration: 0.45 });
+    setTimeout(() => marker.openPopup(), 250);
+  });
 }
 
 function focusDiningOnMap(dayIdx, mealKey, spotIdx) {
+  if (isDesktopCockpit()) {
+    activeSideTab = 'map';
+  } else {
+    activeMainTab = 'map';
+  }
   if (mapCollapsed) {
     mapCollapsed = false;
     try { localStorage.setItem('melbourne_map_collapsed', '0'); } catch (_) {}
@@ -1149,12 +1394,17 @@ function focusDiningOnMap(dayIdx, mealKey, spotIdx) {
   if (!showFoodPins) {
     showFoodPins = true;
   }
+  renderCockpitTabs();
   renderDayMap();
-  const marker = diningMarkersByKey.get(`${mealKey}:${spotIdx}`);
-  if (!marker || !dayMapInstance) return;
-  document.getElementById('day-map-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  dayMapInstance.flyTo(marker.getLatLng(), Math.max(dayMapInstance.getZoom(), 14), { duration: 0.5 });
-  setTimeout(() => marker.openPopup(), 250);
+  requestAnimationFrame(() => {
+    const marker = diningMarkersByKey.get(`${mealKey}:${spotIdx}`);
+    if (!marker || !dayMapInstance) return;
+    if (!isDesktopCockpit()) {
+      document.getElementById('day-map-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+    dayMapInstance.flyTo(marker.getLatLng(), Math.max(dayMapInstance.getZoom(), 14), { duration: 0.45 });
+    setTimeout(() => marker.openPopup(), 250);
+  });
 }
 
 async function geocodeAndAttachStop(dayIdx, itemId, query) {
@@ -1231,7 +1481,11 @@ function saveState() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     const status = document.getElementById('save-status');
-    if (status) status.textContent = pendingSharedPayload ? 'Previewing shared link' : 'Saved locally';
+    if (status) {
+      status.textContent = pendingSharedPayload
+        ? uiLabel('previewingShared', 'Previewing shared link')
+        : uiLabel('savedLocally', 'Saved locally');
+    }
   } catch (err) {
     console.warn('Failed to save itinerary:', err);
   }
@@ -1434,7 +1688,9 @@ function updateThemeButton() {
   };
 
   iconEl.innerHTML = icons[mode];
-  btn.title = mode === 'light' ? 'Warm Paper (click for Dark Ink)' : 'Dark Ink (click for Warm Paper)';
+  btn.title = mode === 'light'
+    ? uiLabel('themeLightTitle', 'Warm Paper (click for Dark Ink)')
+    : uiLabel('themeDarkTitle', 'Dark Ink (click for Warm Paper)');
   btn.setAttribute('aria-label', btn.title);
 }
 
@@ -1443,7 +1699,9 @@ function cycleTheme() {
   document.documentElement.dataset.theme = next;
   try { localStorage.setItem(THEME_STORAGE_KEY, next); } catch (_) {}
   updateThemeButton();
-  showToast(next === 'light' ? 'Switched to Warm Paper' : 'Switched to Dark Ink');
+  showToast(next === 'light'
+    ? toastLabel('themeLight', 'Switched to Warm Paper')
+    : toastLabel('themeDark', 'Switched to Dark Ink'));
 }
 
 /* ==================== URL SHARE ENCODING / DECODING ==================== */
@@ -1515,28 +1773,23 @@ function showSyncBanner(mode, msg) {
   if (!banner || !badge || !text) return;
 
   if (mode === 'shared') {
-    badge.textContent = 'Shared Trip';
-    text.textContent = msg || 'Previewing a shared Melbourne itinerary link.';
-    acceptBtn.textContent = 'Save to This Device';
-    dismissBtn.textContent = 'Keep My Local Copy';
+    badge.textContent = uiLabel('syncSharedBadge', 'Shared Trip');
+    text.textContent = msg || uiLabel('syncSharedMsg', 'Previewing a shared Melbourne itinerary link.');
+    acceptBtn.textContent = uiLabel('syncSaveBtn', 'Save to This Device');
+    dismissBtn.textContent = uiLabel('syncDismissBtn', 'Keep Local Copy');
   } else {
-    badge.textContent = 'Update Ready';
-    text.textContent = msg || 'A newer default itinerary is available from GitHub.';
-    acceptBtn.textContent = 'Load Repo Update';
-    dismissBtn.textContent = 'Dismiss';
+    badge.textContent = uiLabel('syncRemoteBadge', 'Update Ready');
+    text.textContent = msg || uiLabel('syncRemoteMsg', 'A newer default itinerary is available from GitHub.', { v: '' });
+    acceptBtn.textContent = uiLabel('syncLoadRepoBtn', 'Load Repo Update');
+    dismissBtn.textContent = uiLabel('syncRemoteDismissBtn', 'Dismiss');
   }
   banner.hidden = false;
 }
 
 /* ==================== RENDERING ==================== */
 function renderChromeText() {
-  document.documentElement.lang = langMode === 'en' ? 'en' : 'zh-Hant-HK';
+  document.documentElement.lang = 'zh-Hant-HK';
   const zh = getZh();
-
-  ['both', 'zh', 'en'].forEach((m) => {
-    const btn = document.getElementById(`btn-lang-${m}`);
-    if (btn) btn.setAttribute('aria-pressed', String(langMode === m));
-  });
 
   const setHtml = (id, html) => {
     const el = document.getElementById(id);
@@ -1547,14 +1800,32 @@ function renderChromeText() {
     if (el) el.textContent = txt;
   };
 
-  setText('brand-eyebrow', langMode === 'en' ? 'VICTORIA, AUSTRALIA • DEC 19–25, 2026' : (langMode === 'zh' ? zh.ui.brandEyebrow : `${zh.ui.brandEyebrow} • VICTORIA, AUSTRALIA`));
-  setText('brand-duration', langMode === 'en' ? '7 Days / 6 Nights' : (langMode === 'zh' ? zh.ui.brandDuration : `${zh.ui.brandDuration} • 7D/6N`));
-  setHtml('brand-title', langMode === 'en' ? 'Melbourne Field Journal' : (langMode === 'zh' ? escapeHtml(zh.ui.brandTitle) : `${escapeHtml(zh.ui.brandTitle)} <span class="brand-title__en">Melbourne Field Journal</span>`));
+  setText('skip-link', uiLabel('skipLink', 'Skip to itinerary'));
+  setText('brand-eyebrow', `${zh.ui.brandEyebrow} • VICTORIA, AUSTRALIA`);
+  setText('brand-duration', `${zh.ui.brandDuration} • 7D/6N`);
+  setHtml('brand-title', `<span class="brand-title__full">${escapeHtml(zh.ui.brandTitle)}</span><span class="brand-title__short">墨爾本</span> <span class="brand-title__en">Melbourne Field Journal</span>`);
 
-  setText('btn-view-day', uiLabel('viewDay', 'Day Folio'));
-  setText('btn-view-week', uiLabel('viewWeek', 'Week Board'));
+  setText('lbl-view-day', uiLabel('viewDay', 'Day'));
+  setText('lbl-view-week', uiLabel('viewWeek', 'Week'));
+  const viewDayBtn = document.getElementById('btn-view-day');
+  if (viewDayBtn) viewDayBtn.title = uiLabel('viewDay', 'Day Folio');
+  const viewWeekBtn = document.getElementById('btn-view-week');
+  if (viewWeekBtn) viewWeekBtn.title = uiLabel('viewWeek', 'Week Board');
   setText('lbl-share', uiLabel('share', 'Share'));
-  setText('lbl-add-stop', uiLabel('addStop', 'Add Stop'));
+  setText('lbl-add-stop', uiLabel('addStop', 'Add'));
+  const shareBtn = document.getElementById('btn-share-open');
+  if (shareBtn) {
+    const t = uiLabel('shareTitle', 'Share or export trip');
+    shareBtn.title = t;
+    shareBtn.setAttribute('aria-label', t);
+  }
+  const addBtn = document.getElementById('btn-add-stop');
+  if (addBtn) {
+    const t = uiLabel('dialogAddTitle', 'Add Stop');
+    addBtn.title = t;
+    addBtn.setAttribute('aria-label', t);
+  }
+
   setText('checklist-heading-text', uiLabel('checklistHeading', 'Pre-Booking Checklist'));
   setText('logistics-heading-text', uiLabel('logisticsHeading', 'Base Camp & Wheels'));
   setText('btn-reset-open', uiLabel('resetDefault', 'Reset Default'));
@@ -1569,9 +1840,11 @@ function renderChromeText() {
   setText('leg-done', uiLabel('legDone', 'Completed'));
   setText('leg-food', uiLabel('legFood', 'Lunch / Dinner'));
 
+  const chkLbl = document.getElementById('new-checklist-label');
+  if (chkLbl) chkLbl.textContent = uiLabel('checklistPlaceholder', 'Add booking or packing item');
   const chkInput = document.getElementById('new-checklist-input');
   if (chkInput) chkInput.placeholder = uiLabel('checklistPlaceholder', 'Add booking or packing item...');
-  const chkBtn = document.querySelector('#add-checklist-form button[type="submit"]');
+  const chkBtn = document.getElementById('btn-add-checklist') || document.querySelector('#add-checklist-form button[type="submit"]');
   if (chkBtn) chkBtn.textContent = uiLabel('addChecklistBtn', 'Add');
 
   const status = document.getElementById('save-status');
@@ -1580,10 +1853,64 @@ function renderChromeText() {
       ? uiLabel('previewingShared', 'Previewing shared link')
       : uiLabel('savedLocally', 'Saved locally');
   }
+
+  // Activity Dialog static fields & category options
+  setText('lbl-form-day', uiLabel('lblDay', 'Day'));
+  setText('lbl-form-category', uiLabel('lblCategory', 'Category'));
+  const catSelect = document.getElementById('form-category');
+  if (catSelect) {
+    Array.from(catSelect.options).forEach((opt) => {
+      const cat = CATEGORIES[opt.value];
+      const catZh = zh.categories?.[opt.value];
+      if (cat) opt.textContent = biText(cat.label, catZh);
+    });
+  }
+  setText('lbl-form-time', uiLabel('lblTime', 'Time Slot'));
+  setText('lbl-form-title', uiLabel('lblTitle', 'Activity Title'));
+  setText('lbl-form-desc', uiLabel('lblDesc', 'Details / Notes'));
+  setText('lbl-form-tip', uiLabel('lblTip', 'Field Note / Tip (Optional)'));
+  setText('lbl-form-map', uiLabel('lblMap', 'Google Maps Location (Optional)'));
+  const setPh = (id, txt) => {
+    const el = document.getElementById(id);
+    if (el) el.placeholder = txt;
+  };
+  setPh('form-time', uiLabel('phTime', 'e.g., 10:00 AM – 11:30 AM'));
+  setPh('form-title', uiLabel('phTitle', 'e.g., Brunch at Hardware Société'));
+  setPh('form-desc', uiLabel('phDesc', 'Opening hours, directions, or reminders...'));
+  setPh('form-tip', uiLabel('phTip', 'e.g., Pre-book online or bring a jacket'));
+  setPh('form-map', uiLabel('phMap', 'e.g., Queen Victoria Market Melbourne'));
+  setText('btn-activity-cancel', uiLabel('cancelBtn', 'Cancel'));
+  setText('btn-activity-save', uiLabel('saveActivityBtn', 'Save Activity'));
+
+  // Share Dialog
+  setText('share-dialog-title', uiLabel('shareTitle', 'Share & Export Trip'));
+  setText('share-dialog-intro', uiLabel('shareIntro', 'Everyone visiting the live page gets the baseline itinerary. Copy a Shareable Link after editing to send your exact stops and checkmarks to travel companions.'));
+  setText('lbl-share-link-title', uiLabel('shareLinkTitle', 'Copy Shareable Link'));
+  setText('lbl-share-link-sub', uiLabel('shareLinkSub', 'Encodes your custom edits & checkmarks into the URL'));
+  setText('lbl-share-md-title', uiLabel('shareMdTitle', 'Copy Markdown Summary'));
+  setText('lbl-share-md-sub', uiLabel('shareMdSub', 'Paste cleanly into Notes, WhatsApp, or Notion'));
+  setText('lbl-share-print-title', uiLabel('sharePrintTitle', 'Print / Save PDF Field Sheet'));
+  setText('lbl-share-print-sub', uiLabel('sharePrintSub', 'Clean printable itinerary with logistics & checklist'));
+  setText('btn-export-json', uiLabel('exportJsonBtn', 'Export JSON'));
+  setText('lbl-import-json', uiLabel('importJsonBtn', 'Import JSON'));
+
+  // Reset Dialog
+  setText('reset-dialog-title', uiLabel('resetTitle', 'Reset to Default Itinerary?'));
+  setText('reset-dialog-intro', uiLabel('resetIntro', 'This restores the default 7-day Melbourne schedule and checklist, clearing custom edits saved in this browser.'));
+  setText('btn-reset-cancel', uiLabel('cancelBtn', 'Cancel'));
+  setText('btn-confirm-reset', uiLabel('resetConfirmBtn', 'Yes, Reset'));
+
+  // Close buttons & theme button
+  const closeLbl = uiLabel('closeDialog', 'Close dialog');
+  document.querySelectorAll('[data-close-dialog].dialog-close').forEach((btn) => {
+    btn.setAttribute('aria-label', closeLbl);
+  });
+  updateThemeButton();
 }
 
 function renderAll() {
   renderChromeText();
+  renderCockpitTabs();
   renderViewMode();
   renderLogistics();
   renderDayNavs();
@@ -1638,13 +1965,12 @@ function renderLogistics() {
   document.getElementById('logistics-stack').innerHTML = html;
 
   document.getElementById('copy-hotel-btn')?.addEventListener('click', () => {
-    copyText(meta.accommodation.copyText, langMode === 'zh' ? '已複製酒店地址！' : 'Hotel address copied!');
+    copyText(meta.accommodation.copyText, toastLabel('hotelCopied', 'Hotel address copied!'));
   });
 }
 
 function renderDayNavs() {
   const ribbon = document.getElementById('day-ribbon');
-  const zh = getZh();
 
   let totalItems = 0;
   let doneItems = 0;
@@ -1658,15 +1984,18 @@ function renderDayNavs() {
     const active = idx === state.selectedDay;
     const doneCount = day.items.filter((i) => i.done).length;
     const allDone = day.items.length > 0 && doneCount === day.items.length;
-    const dayZh = zh.days?.[day.id];
-    const wkLabel = langMode === 'en' ? day.weekday : (langMode === 'zh' ? (dayZh?.weekday || day.weekday) : `${dayZh?.weekday || ''} ${day.weekday}`);
+    const metaTxt = allDone
+      ? uiLabel('doneBadge', 'Done')
+      : uiLabel('stopsCount', `${day.items.length} stops`, { n: day.items.length });
+    const weatherHtml = renderWeatherPillHtml(day.dayNum, 'ribbon');
     return `
       <button type="button" role="tab" class="ribbon-tab" data-day-idx="${idx}" aria-selected="${active}">
         <span class="ribbon-tab__num">D${day.dayNum}</span>
         <span class="ribbon-tab__copy">
-          <span class="ribbon-tab__date">${escapeHtml(wkLabel)} ${escapeHtml(day.dateShort)}</span>
+          <span class="ribbon-tab__date">${escapeHtml(formatBilingualDate(day, 'ribbon'))}</span>
           <span class="ribbon-tab__meta ${allDone ? 'ribbon-tab__meta--done' : ''}">
-            ${allDone ? escapeHtml(uiLabel('doneBadge', 'Done')) : escapeHtml(uiLabel('stopsCount', `${day.items.length} stops`, { n: day.items.length }))}
+            <span>${escapeHtml(metaTxt)}</span>
+            ${weatherHtml}
           </span>
         </span>
       </button>
@@ -1694,11 +2023,13 @@ function renderActiveDay() {
 
   const doneCount = day.items.filter((i) => i.done).length;
   const hero = document.getElementById('day-hero-card');
+  const prevLabel = uiLabel('prevDay', 'Previous day');
+  const nextLabel = uiLabel('nextDay', 'Next day');
   hero.innerHTML = `
     <div class="day-hero__top">
       <div>
         <div class="day-hero__badges">
-          <span class="day-tag">${langMode === 'en' ? `Day ${day.dayNum}` : (langMode === 'zh' ? `第 ${day.dayNum} 日` : `第 ${day.dayNum} 日 Day ${day.dayNum}`)}</span>
+          <span class="day-tag">${escapeHtml(uiLabel('dayPrefix', `Day ${day.dayNum}`, { n: day.dayNum }))}</span>
           <span class="day-date-full">${biInline(day.fullDate, dayZh?.fullDate)}</span>
           <span class="drive-pill">
             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -1706,18 +2037,19 @@ function renderActiveDay() {
             </svg>
             <span>${biInline(day.driveSummary, dayZh?.driveSummary)}</span>
           </span>
+          ${renderWeatherPillHtml(day.dayNum, 'hero')}
         </div>
         <h2 id="active-day-heading" class="day-hero__title" tabindex="-1">${biStack(day.title, dayZh?.title)}</h2>
         <p class="day-hero__sub">${biStack(day.subtitle, dayZh?.subtitle)}</p>
       </div>
       <div class="day-hero__nav-arrows">
         ${state.selectedDay > 0 ? `
-          <button type="button" class="btn btn--icon" id="btn-prev-day" title="Previous day" aria-label="Previous day">
+          <button type="button" class="btn btn--icon" id="btn-prev-day" title="${escapeHtml(prevLabel)}" aria-label="${escapeHtml(prevLabel)}">
             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
           </button>
         ` : ''}
         ${state.selectedDay < state.days.length - 1 ? `
-          <button type="button" class="btn btn--icon" id="btn-next-day" title="Next day" aria-label="Next day">
+          <button type="button" class="btn btn--icon" id="btn-next-day" title="${escapeHtml(nextLabel)}" aria-label="${escapeHtml(nextLabel)}">
             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
           </button>
         ` : ''}
@@ -1786,11 +2118,17 @@ function renderActiveDay() {
       ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(item.map)}`
       : '';
     const checkId = `stop-chk-${item.id}`;
+    const markLbl = uiLabel('markCompleteLabel', 'Mark stop complete');
+    const moveUpLbl = uiLabel('moveUp', 'Move up');
+    const moveDownLbl = uiLabel('moveDown', 'Move down');
+    const editLbl = uiLabel('editStop', 'Edit stop');
+    const deleteLbl = uiLabel('deleteStop', 'Delete stop');
+    const stopTitleText = biText(item.title, stopZh?.title);
     return `
       <article class="stop-card ${item.done ? 'stop-card--done' : ''}" id="stop-card-${escapeHtml(item.id)}">
         <div class="stop-card__row">
-          <label class="stop-check-label" for="${escapeHtml(checkId)}" title="Mark stop complete">
-            <input id="${escapeHtml(checkId)}" type="checkbox" class="check-input" ${item.done ? 'checked' : ''} data-toggle-stop="${escapeHtml(item.id)}" aria-label="Mark ${escapeHtml(item.title)} complete" />
+          <label class="stop-check-label" for="${escapeHtml(checkId)}" title="${escapeHtml(markLbl)}">
+            <input id="${escapeHtml(checkId)}" type="checkbox" class="check-input" ${item.done ? 'checked' : ''} data-toggle-stop="${escapeHtml(item.id)}" aria-label="${escapeHtml(markLbl)}: ${escapeHtml(stopTitleText)}" />
           </label>
           <div class="stop-card__content">
             <div class="stop-card__meta">
@@ -1798,7 +2136,7 @@ function renderActiveDay() {
                 <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
                   <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
                 </svg>
-                ${escapeHtml(item.time)}
+                <span>${escapeHtml(biTime(item.time))}</span>
               </span>
               <span class="cat-badge ${cat.cls}">
                 ${cat.icon}
@@ -1835,19 +2173,19 @@ function renderActiveDay() {
 
               <div class="stop-actions">
                 ${idx > 0 ? `
-                  <button type="button" class="icon-btn" data-move-up="${idx}" title="Move up" aria-label="Move ${escapeHtml(item.title)} up">
+                  <button type="button" class="icon-btn" data-move-up="${idx}" title="${escapeHtml(moveUpLbl)}" aria-label="${escapeHtml(moveUpLbl)}: ${escapeHtml(stopTitleText)}">
                     <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="18 15 12 9 6 15"/></svg>
                   </button>
                 ` : ''}
                 ${idx < day.items.length - 1 ? `
-                  <button type="button" class="icon-btn" data-move-down="${idx}" title="Move down" aria-label="Move ${escapeHtml(item.title)} down">
+                  <button type="button" class="icon-btn" data-move-down="${idx}" title="${escapeHtml(moveDownLbl)}" aria-label="${escapeHtml(moveDownLbl)}: ${escapeHtml(stopTitleText)}">
                     <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
                   </button>
                 ` : ''}
-                <button type="button" class="icon-btn" data-edit-stop="${escapeHtml(item.id)}" title="Edit stop" aria-label="Edit ${escapeHtml(item.title)}">
+                <button type="button" class="icon-btn" data-edit-stop="${escapeHtml(item.id)}" title="${escapeHtml(editLbl)}" aria-label="${escapeHtml(editLbl)}: ${escapeHtml(stopTitleText)}">
                   <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
                 </button>
-                <button type="button" class="icon-btn icon-btn--danger" data-delete-stop="${escapeHtml(item.id)}" title="Delete stop" aria-label="Delete ${escapeHtml(item.title)}">
+                <button type="button" class="icon-btn icon-btn--danger" data-delete-stop="${escapeHtml(item.id)}" title="${escapeHtml(deleteLbl)}" aria-label="${escapeHtml(deleteLbl)}: ${escapeHtml(stopTitleText)}">
                   <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6m5 0V4a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v2"/></svg>
                 </button>
               </div>
@@ -1956,14 +2294,21 @@ function addDiningToDay(dayIdx, mealKey, spotIdx) {
   const spot = dining[mealKey]?.[spotIdx];
   if (!day || !spot) return;
   const coords = resolveDiningCoords(spot, dayIdx, mealKey, spotIdx);
+  const spotZh = getZh().dining?.[spot.name];
+  const mealBi = biTime(mealKey === 'lunch' ? 'Lunch' : 'Dinner');
+  const mustTryLabel = uiLabel('mustTry', 'Must try');
 
   day.items.push({
     id: `food-${Date.now()}`,
-    time: mealKey === 'lunch' ? 'Lunch' : 'Dinner',
-    title: `${spot.name} (${mealKey === 'lunch' ? 'Lunch' : 'Dinner'})`,
+    time: mealBi,
+    title: `${spot.name} (${mealBi})`,
     category: 'food',
-    desc: `${spot.area} — ${spot.note}`,
-    tip: `Must-try: ${spot.mustTry}`,
+    desc: spotZh
+      ? `${spotZh.area} • ${spot.area} — ${spotZh.note} (${spot.note})`
+      : `${spot.area} — ${spot.note}`,
+    tip: spotZh
+      ? `${mustTryLabel}: ${spotZh.mustTry} • ${spot.mustTry}`
+      : `${mustTryLabel}: ${spot.mustTry}`,
     map: spot.map || spot.name,
     lat: coords?.lat,
     lng: coords?.lng,
@@ -1971,7 +2316,7 @@ function addDiningToDay(dayIdx, mealKey, spotIdx) {
   });
   saveState();
   renderAll();
-  showToast(`Added ${spot.name} to Day ${day.dayNum}`);
+  showToast(toastLabel('addedDining', `Added ${spot.name} to Day ${day.dayNum}`, { name: spot.name, n: day.dayNum }));
 }
 
 function renderChecklist() {
@@ -1984,10 +2329,12 @@ function renderChecklist() {
   document.getElementById('checklist-progress-bar').style.width = `${pct}%`;
 
   const zhChk = getZh().checklist || {};
+  const removeLbl = uiLabel('removeItem', 'Remove item');
   container.innerHTML = state.checklist.map((item) => {
     const safeUrl = sanitizeUrl(item.link);
     const chkId = `chk-item-${item.id}`;
     const cZh = zhChk[item.id];
+    const itemText = biText(item.text, cZh?.text);
     return `
       <div class="check-row ${item.done ? 'check-row--done' : ''}">
         <label class="check-row__label" for="${escapeHtml(chkId)}">
@@ -1999,7 +2346,7 @@ function renderChecklist() {
         </label>
         <div class="check-row__meta">
           ${safeUrl ? `<a class="book-link" href="${escapeHtml(safeUrl)}" target="_blank" rel="noopener noreferrer">${escapeHtml(uiLabel('book', 'Book'))} ↗</a>` : ''}
-          <button type="button" class="icon-btn icon-btn--danger" data-delete-check="${escapeHtml(item.id)}" title="Remove item" aria-label="Remove ${escapeHtml(item.text)}">
+          <button type="button" class="icon-btn icon-btn--danger" data-delete-check="${escapeHtml(item.id)}" title="${escapeHtml(removeLbl)}" aria-label="${escapeHtml(removeLbl)}: ${escapeHtml(itemText)}">
             <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
           </button>
         </div>
@@ -2020,13 +2367,13 @@ function renderWeekBoard() {
   const zh = getZh();
   grid.innerHTML = state.days.map((day, idx) => {
     const dayZh = zh.days?.[day.id];
-    const wkLabel = langMode === 'en' ? day.weekday : (langMode === 'zh' ? (dayZh?.weekday || day.weekday) : `${dayZh?.weekday || ''} ${day.weekday}`);
     return `
       <button type="button" class="week-card" data-week-day="${idx}">
         <div>
           <div class="week-card__head">
-            <span class="day-tag">${langMode === 'en' ? `Day ${day.dayNum}` : (langMode === 'zh' ? `第 ${day.dayNum} 日` : `第 ${day.dayNum} 日 Day ${day.dayNum}`)}</span>
-            <span class="mono-stat">${escapeHtml(wkLabel)}, ${escapeHtml(day.dateShort)}</span>
+            <span class="day-tag">${escapeHtml(uiLabel('dayPrefix', `Day ${day.dayNum}`, { n: day.dayNum }))}</span>
+            <span class="mono-stat">${escapeHtml(formatBilingualDate(day, 'week'))}</span>
+            ${renderWeatherPillHtml(day.dayNum, 'week')}
           </div>
           <h3 class="week-card__title">${biStack(day.title, dayZh?.title)}</h3>
           <ul class="week-card__list">
@@ -2035,7 +2382,7 @@ function renderWeekBoard() {
               return `
                 <li class="week-card__item ${it.done ? 'week-card__item--done' : ''}">
                   <span class="week-dot ${it.done ? 'week-dot--done' : ''}" aria-hidden="true"></span>
-                  <span><strong>${escapeHtml(it.time)}:</strong> ${biInline(it.title, sZh?.title)}</span>
+                  <span><strong>${escapeHtml(biTime(it.time))}:</strong> ${biInline(it.title, sZh?.title)}</span>
                 </li>
               `;
             }).join('')}
@@ -2099,22 +2446,24 @@ function deleteItem(dayIdx, itemId) {
   day.items = day.items.filter((i) => i.id !== itemId);
   saveState();
   renderAll();
-  showToast('Activity removed');
+  showToast(toastLabel('removed', 'Activity removed'));
 }
 
 function addDay6Option(optionIdx) {
   const opt = getDay6Options()[optionIdx];
   if (!opt) return;
+  const optZh = getZh().day6Options?.[optionIdx];
   const day6 = state.days[5];
   day6.items = day6.items.filter((i) => i.id !== 'd6-1');
   const coords = COORD_LOOKUP[opt.map];
+  const titleBi = biText(opt.title, optZh?.title);
   day6.items.push({
     id: 'd6-' + Date.now(),
     time: opt.time,
-    title: opt.title,
+    title: titleBi,
     category: opt.category,
-    desc: opt.desc,
-    tip: opt.tip,
+    desc: optZh?.desc ? `${optZh.desc} • ${opt.desc}` : opt.desc,
+    tip: optZh?.tip ? `${optZh.tip} • ${opt.tip}` : opt.tip,
     map: opt.map,
     lat: opt.lat ?? coords?.lat,
     lng: opt.lng ?? coords?.lng,
@@ -2122,7 +2471,7 @@ function addDay6Option(optionIdx) {
   });
   saveState();
   renderAll();
-  showToast(`Added "${opt.title}" to Day 6`);
+  showToast(toastLabel('addedDay6', `Added "${opt.title}" to Day 6`, { title: titleBi }));
 }
 
 function toggleChecklistItem(id) {
@@ -2131,6 +2480,7 @@ function toggleChecklistItem(id) {
   item.done = !item.done;
   saveState();
   renderChecklist();
+  renderCockpitTabs();
 }
 
 function addChecklistItem(e) {
@@ -2141,34 +2491,47 @@ function addChecklistItem(e) {
   state.checklist.push({
     id: 'c-' + Date.now(),
     text: val,
-    note: 'Custom item',
+    note: uiLabel('customItemNote', 'Custom item'),
     link: '',
     done: false
   });
   input.value = '';
   saveState();
   renderChecklist();
-  showToast('Checklist item added');
+  renderCockpitTabs();
+  showToast(toastLabel('checkAdded', 'Checklist item added'));
 }
 
 function deleteChecklistItem(id) {
   state.checklist = state.checklist.filter((c) => c.id !== id);
   saveState();
   renderChecklist();
+  renderCockpitTabs();
 }
 
 /* ==================== ACTIVITY / SHARE / RESET DIALOGS ==================== */
 function openActivityDialog(dayIdx = state.selectedDay, itemId = null) {
   const dialog = document.getElementById('activity-dialog');
   const daySelect = document.getElementById('form-day-index');
+  const zh = getZh();
   daySelect.innerHTML = state.days
-    .map((d, idx) => `<option value="${idx}" ${idx === dayIdx ? 'selected' : ''}>Day ${d.dayNum} (${escapeHtml(d.weekday)}, ${escapeHtml(d.dateShort)})</option>`)
+    .map((d, idx) => {
+      const dayZh = zh.days?.[d.id];
+      const wk = biText(d.weekday, dayZh?.weekday);
+      const dt = formatBilingualDate(d, 'dateOnly');
+      const label = uiLabel('dayOptionFmt', `Day ${d.dayNum} (${d.weekday}, ${d.dateShort})`, {
+        n: d.dayNum,
+        weekday: wk,
+        date: dt
+      });
+      return `<option value="${idx}" ${idx === dayIdx ? 'selected' : ''}>${escapeHtml(label)}</option>`;
+    })
     .join('');
 
   if (itemId) {
     const item = state.days[dayIdx]?.items.find((i) => i.id === itemId);
     if (!item) return;
-    document.getElementById('activity-dialog-title').textContent = 'Edit Activity';
+    document.getElementById('activity-dialog-title').textContent = uiLabel('dialogEditTitle', 'Edit Activity');
     document.getElementById('form-item-id').value = item.id;
     document.getElementById('form-category').value = item.category;
     document.getElementById('form-time').value = item.time;
@@ -2178,7 +2541,7 @@ function openActivityDialog(dayIdx = state.selectedDay, itemId = null) {
     document.getElementById('form-map').value = item.map || '';
     daySelect.dataset.originalDay = String(dayIdx);
   } else {
-    document.getElementById('activity-dialog-title').textContent = 'Add Activity';
+    document.getElementById('activity-dialog-title').textContent = uiLabel('dialogAddTitle', 'Add Activity');
     document.getElementById('form-item-id').value = '';
     document.getElementById('activity-form').reset();
     daySelect.value = String(dayIdx);
@@ -2230,10 +2593,10 @@ async function saveActivity(e) {
       state.days[origDayIdx].items = state.days[origDayIdx].items.filter((i) => i.id !== itemId);
       state.days[targetDayIdx].items.push(newObj);
     }
-    msg = 'Activity updated';
+    msg = toastLabel('updated', 'Activity updated');
   } else {
     state.days[targetDayIdx].items.push(newObj);
-    msg = `Activity added to Day ${targetDayIdx + 1}`;
+    msg = toastLabel('addedDay', `Activity added to Day ${targetDayIdx + 1}`, { n: targetDayIdx + 1 });
   }
 
   state.selectedDay = targetDayIdx;
@@ -2248,7 +2611,7 @@ async function saveActivity(e) {
 }
 
 /* ==================== CLIPBOARD, SHARE, EXPORT, IMPORT ==================== */
-async function copyText(text, successMsg = 'Copied to clipboard!') {
+async function copyText(text, successMsg = toastLabel('copied', 'Copied to clipboard!')) {
   try {
     if (navigator.clipboard && window.isSecureContext) {
       await navigator.clipboard.writeText(text);
@@ -2269,24 +2632,36 @@ async function copyText(text, successMsg = 'Copied to clipboard!') {
     showToast(successMsg);
   } catch (err) {
     console.error('Copy failed:', err);
-    showToast('Could not copy text');
+    showToast(toastLabel('copyFailed', 'Could not copy text'));
   }
 }
 
 function copyItineraryMarkdown() {
-  let md = '# Melbourne Self-Drive Itinerary (Dec 19–25, 2026)\n\n';
+  const zh = getZh();
+  let md = `${uiLabel('markdownTitle', '# Melbourne Self-Drive Itinerary (Dec 19–25, 2026)')}\n\n`;
   state.days.forEach((day) => {
-    md += `## Day ${day.dayNum} — ${day.fullDate}: ${day.title}\n`;
+    const dayZh = zh.days?.[day.id];
+    const dayHeading = uiLabel('dayPrefix', `Day ${day.dayNum}`, { n: day.dayNum });
+    const dayDate = biText(day.fullDate, dayZh?.fullDate);
+    const dayTitle = biText(day.title, dayZh?.title);
+    md += `## ${dayHeading} — ${dayDate}: ${dayTitle}\n`;
     day.items.forEach((item) => {
-      md += `- [${item.done ? 'x' : ' '}] **${item.time}:** ${item.title}${item.desc ? ' — ' + item.desc : ''}\n`;
+      const sZh = zh.stops?.[item.id];
+      const itemTitle = biText(item.title, sZh?.title);
+      const itemDesc = biText(item.desc, sZh?.desc);
+      md += `- [${item.done ? 'x' : ' '}] **${biTime(item.time)}:** ${itemTitle}${itemDesc ? ' — ' + itemDesc : ''}\n`;
     });
     md += '\n';
   });
-  md += '## Pre-Booking Checklist\n';
+  md += `${uiLabel('markdownChecklistHeading', '## Pre-Booking Checklist')}\n`;
+  const zhChk = zh.checklist || {};
   state.checklist.forEach((c) => {
-    md += `- [${c.done ? 'x' : ' '}] ${c.text}${c.note ? ' (' + c.note + ')' : ''}\n`;
+    const cZh = zhChk[c.id];
+    const cText = biText(c.text, cZh?.text);
+    const cNote = biText(c.note, cZh?.note);
+    md += `- [${c.done ? 'x' : ' '}] ${cText}${cNote ? ' (' + cNote + ')' : ''}\n`;
   });
-  return copyText(md, 'Full Markdown itinerary copied!');
+  return copyText(md, toastLabel('mdCopied', 'Full Markdown itinerary copied!'));
 }
 
 async function copyShareLink() {
@@ -2295,7 +2670,7 @@ async function copyShareLink() {
   const fullUrl = `${baseUrl}${hash}`;
   history.replaceState(null, '', hash);
   await closeTopLayer(document.getElementById('share-dialog'));
-  await copyText(fullUrl, 'Shareable trip link copied!');
+  await copyText(fullUrl, toastLabel('linkCopied', 'Shareable trip link copied!'));
 }
 
 function exportJson() {
@@ -2328,11 +2703,11 @@ async function importJsonFile(file) {
     saveState();
     await closeTopLayer(document.getElementById('share-dialog'));
     renderAll();
-    showToast('Imported itinerary from JSON');
+    showToast(toastLabel('importedJson', 'Imported itinerary from JSON'));
   } catch (err) {
     console.error(err);
     await closeTopLayer(document.getElementById('share-dialog'));
-    showToast('Invalid JSON itinerary file');
+    showToast(toastLabel('invalidJson', 'Invalid JSON itinerary file'));
   }
 }
 
@@ -2374,7 +2749,7 @@ async function syncWithCanonicalJson() {
 
     if (!pendingSharedPayload && remote.version > (state.baseVersion || 1)) {
       pendingRemotePayload = createStateFromCanonical(remote);
-      showSyncBanner('remote', `Updated itinerary (v${remote.version}) is available from GitHub.`);
+      showSyncBanner('remote', uiLabel('syncRemoteMsg', `Updated itinerary (v${remote.version}) is available from GitHub.`, { v: remote.version }));
     }
     renderLogistics();
   } catch (_) {}
@@ -2392,7 +2767,7 @@ async function init() {
       if (decoded) {
         pendingSharedPayload = decoded;
         state = decoded;
-        showSyncBanner('shared', 'Previewing a shared Melbourne itinerary link.');
+        showSyncBanner('shared', uiLabel('syncSharedMsg', 'Previewing a shared Melbourne itinerary link.'));
       }
     } catch (err) {
       console.warn('Invalid shared trip hash:', err);
@@ -2400,12 +2775,39 @@ async function init() {
   }
 
   renderAll();
+  fetchTripWeather();
   initScrollFadeFallback();
   syncWithCanonicalJson();
 
-  // Header & View Controls
-  document.querySelectorAll('[data-lang]').forEach((btn) => {
-    btn.addEventListener('click', () => setLangMode(btn.dataset.lang));
+  // Measure sticky masthead height so side cockpit pane never tucks underneath it
+  const mastheadEl = document.querySelector('.masthead');
+  if (mastheadEl) {
+    const syncHeaderOffset = () => {
+      document.documentElement.style.setProperty('--header-h', `${Math.ceil(mastheadEl.getBoundingClientRect().height)}px`);
+    };
+    syncHeaderOffset();
+    if (typeof ResizeObserver === 'function') {
+      new ResizeObserver(syncHeaderOffset).observe(mastheadEl);
+    }
+    window.addEventListener('resize', syncHeaderOffset);
+  }
+
+  // Header, Cockpit Tabs & View Controls
+  document.querySelectorAll('[data-main-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      activeMainTab = btn.dataset.mainTab;
+      renderCockpitTabs();
+    });
+  });
+  document.querySelectorAll('[data-side-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      activeSideTab = btn.dataset.sideTab;
+      renderCockpitTabs();
+    });
+  });
+  window.matchMedia('(min-width: 1040px)').addEventListener('change', () => {
+    renderCockpitTabs();
+    renderDayMap();
   });
   document.getElementById('btn-view-day').addEventListener('click', () => setViewMode('day'));
   document.getElementById('btn-view-week').addEventListener('click', () => setViewMode('week'));
@@ -2445,7 +2847,7 @@ async function init() {
   document.getElementById('btn-export-json').addEventListener('click', async () => {
     exportJson();
     await closeTopLayer(document.getElementById('share-dialog'));
-    showToast('Exported JSON file');
+    showToast(toastLabel('exportedJson', 'Exported JSON file'));
   });
   document.getElementById('input-import-json').addEventListener('change', (e) => {
     importJsonFile(e.target.files?.[0]);
@@ -2462,7 +2864,7 @@ async function init() {
     saveState();
     await closeTopLayer(document.getElementById('reset-dialog'));
     renderAll();
-    showToast('Itinerary reset to default');
+    showToast(toastLabel('resetDone', 'Itinerary reset to default'));
   });
 
   // Sync banner actions
@@ -2474,14 +2876,14 @@ async function init() {
       saveState();
       document.getElementById('sync-banner').hidden = true;
       renderAll();
-      showToast('Shared trip saved to this device');
+      showToast(toastLabel('savedShared', 'Shared trip saved to this device'));
     } else if (pendingRemotePayload) {
       state = pendingRemotePayload;
       pendingRemotePayload = null;
       saveState();
       document.getElementById('sync-banner').hidden = true;
       renderAll();
-      showToast('Loaded latest GitHub itinerary');
+      showToast(toastLabel('loadedRemote', 'Loaded latest GitHub itinerary'));
     }
   });
 
@@ -2491,7 +2893,7 @@ async function init() {
       history.replaceState(null, '', window.location.pathname + window.location.search);
       state = loadLocalState();
       renderAll();
-      showToast('Restored your local itinerary');
+      showToast(toastLabel('restoredLocal', 'Restored your local itinerary'));
     }
     pendingRemotePayload = null;
     document.getElementById('sync-banner').hidden = true;
